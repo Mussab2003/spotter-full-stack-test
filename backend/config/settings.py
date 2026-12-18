@@ -34,6 +34,7 @@ INSTALLED_APPS = [
     "corsheaders",
     "rest_framework",
     "drf_spectacular",
+    "trips",
 ]
 MIDDLEWARE = [
     "common.middleware.RequestLogMiddleware",
@@ -102,6 +103,7 @@ SPECTACULAR_SETTINGS = {
     "DESCRIPTION": "Weather-aware truck routes: plans, risk by checkpoint, and a 48-hour corridor forecast.",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
+    "ENUM_NAME_OVERRIDES": {"RiskLabelEnum": "trips.serializers.RISK_LABELS"},
     # Highlighting a large response freezes the browser tab.
     "SWAGGER_UI_SETTINGS": {"syntaxHighlight": False},
 }
