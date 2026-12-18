@@ -6,13 +6,14 @@ import { RouteCard } from './RouteCard'
 interface Props {
   status: TripState['status']
   plan: TripPlan | null
+  warnings: string[]
   error: ApiError | null
   selectedId: string | null
   onSelect: (id: string) => void
   onRetry: () => void
 }
 
-export function RouteResults({ status, plan, error, selectedId, onSelect, onRetry }: Props) {
+export function RouteResults({ status, plan, warnings, error, selectedId, onSelect, onRetry }: Props) {
   return (
     <section id="results" className="results" aria-label="Route options" aria-busy={status === 'loading'} tabIndex={-1}>
       <div aria-live="polite" className="results">
@@ -29,7 +30,7 @@ export function RouteResults({ status, plan, error, selectedId, onSelect, onRetr
             </button>
           </div>
         )}
-        {plan && <Summary plan={plan} />}
+        {plan && <Summary plan={plan} warnings={warnings} />}
       </div>
       {plan?.routes.map((route) => (
         <RouteCard
@@ -45,7 +46,7 @@ export function RouteResults({ status, plan, error, selectedId, onSelect, onRetr
   )
 }
 
-function Summary({ plan }: { plan: TripPlan }) {
+function Summary({ plan, warnings }: { plan: TripPlan; warnings: string[] }) {
   const count = plan.routes.length
   if (count === 0) {
     return <p className="card">No drivable route was found between these places. Try a nearby city.</p>
@@ -63,7 +64,7 @@ function Summary({ plan }: { plan: TripPlan }) {
           Ranked by no-travel, severe, then high-risk miles; then average risk; then time.
         </p>
       </div>
-      {plan.warnings.map((warning) => (
+      {warnings.map((warning) => (
         <p key={warning} className="banner">
           {warning}
         </p>
@@ -86,7 +87,7 @@ function Summary({ plan }: { plan: TripPlan }) {
 function LoadingCards() {
   return (
     <>
-      <p className="muted small">Finding routes and checking the weather along each one…</p>
+      <p className="muted small">Finding routes and checking the weather along each one… Long trips can take up to half a minute.</p>
       <div className="skeleton" aria-hidden="true" />
       <div className="skeleton" aria-hidden="true" />
       <div className="skeleton" aria-hidden="true" />

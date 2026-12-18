@@ -71,4 +71,5 @@ export interface HeatmapPoint {
 export interface Heatmap {
   start: string
   points: HeatmapPoint[]
+  warnings: string[]
 }

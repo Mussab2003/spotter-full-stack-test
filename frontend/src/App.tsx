@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState } from 'react'
 import { USING_SAMPLE_DATA } from './api/client'
 import { CheckpointTable } from './components/CheckpointTable'
+import { Footer } from './components/Footer'
 import { Header } from './components/Header'
 import { RouteResults } from './components/RouteResults'
 import { TripForm } from './components/TripForm'
@@ -16,6 +17,9 @@ export default function App() {
 
   const { plan } = trip
   const selected = plan?.routes.find((route) => route.id === pickedId) ?? plan?.routes[0] ?? null
+
+  // The heatmap covers more places and hours than the plan, so it can have warnings of its own.
+  const warnings = [...new Set([...(plan?.warnings ?? []), ...(trip.heatmap?.warnings ?? [])])]
 
   const submit = (request: TripRequest) => {
     setPickedId(null)
@@ -39,6 +43,7 @@ export default function App() {
           <RouteResults
             status={trip.status}
             plan={plan}
+            warnings={warnings}
             error={trip.error}
             selectedId={selected?.id ?? null}
             onSelect={setPickedId}
@@ -59,6 +64,7 @@ export default function App() {
           {plan && selected && <CheckpointTable route={selected} spacing={plan.checkpoint_miles} />}
         </div>
       </main>
+      <Footer />
     </>
   )
 }

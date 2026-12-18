@@ -39,6 +39,7 @@ export interface ServerPlan {
 export interface ServerHeatmap {
   start: ServerTime
   points: { lat: number; lon: number; risk_level: (number | null)[] }[]
+  warnings: string[]
 }
 
 const toRisk = (level: number | null): Risk => (level === null ? 'unknown' : RISK_LEVELS[level])
@@ -92,5 +93,6 @@ export function toHeatmap(data: ServerHeatmap): Heatmap {
   return {
     start: data.start.time,
     points: data.points.map(({ lat, lon, risk_level }) => ({ lat, lon, risk: risk_level })),
+    warnings: data.warnings,
   }
 }

@@ -122,5 +122,5 @@ export function sampleHeatmap(request: TripRequest): Heatmap {
       return { lat, lon, risk }
     }),
   )
-  return { start: isoAfter(request.departure, 0), points }
+  return { start: isoAfter(request.departure, 0), points, warnings: [] }
 }

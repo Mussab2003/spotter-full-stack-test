@@ -46,7 +46,7 @@ it('maps the server plan to the shape the app uses', async () => {
 })
 
 it('keeps missing heatmap hours as null', async () => {
-  respond(JSON.stringify({ start: time('2026-12-20T06:00-06:00'), points: [{ lat: 1, lon: 2, risk_level: [0, null] }] }))
+  respond(JSON.stringify({ start: time('2026-12-20T06:00-06:00'), points: [{ lat: 1, lon: 2, risk_level: [0, null] }], warnings: [] }))
   expect((await fetchHeatmap(request, signal)).points[0].risk).toEqual([0, null])
 })
 

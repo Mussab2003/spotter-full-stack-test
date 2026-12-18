@@ -82,3 +82,14 @@ it('warns when the results no longer match the form', async () => {
   await userEvent.click(screen.getByRole('button', { name: '10 mi' }))
   expect(screen.getByText(/Trip details changed/)).toBeInTheDocument()
 })
+
+it('shows each warning once, including those only the heatmap has', async () => {
+  vi.mocked(planTrip).mockResolvedValue({ ...plan, warnings: ['Backup weather.'] })
+  vi.mocked(fetchHeatmap).mockResolvedValue({
+    ...sampleHeatmap(request), warnings: ['Backup weather.', 'Some forecasts are missing.'],
+  })
+  render(<App />)
+  await search()
+  expect(await screen.findByText('Some forecasts are missing.')).toBeInTheDocument()
+  expect(screen.getAllByText('Backup weather.')).toHaveLength(1)
+})
