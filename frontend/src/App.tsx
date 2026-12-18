@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { USING_SAMPLE_DATA } from './api/client'
 import { CheckpointTable } from './components/CheckpointTable'
 import { Header } from './components/Header'
@@ -6,6 +6,9 @@ import { RouteResults } from './components/RouteResults'
 import { TripForm } from './components/TripForm'
 import { useTripPlan } from './hooks/useTripPlan'
 import type { TripRequest } from './types'
+
+// The map library is large, so the form appears without waiting for it.
+const MapPanel = lazy(() => import('./components/MapPanel'))
 
 export default function App() {
   const trip = useTripPlan()
@@ -43,6 +46,16 @@ export default function App() {
           />
         </div>
         <div className="content">
+          <Suspense fallback={<div className="map-panel map-panel--empty">Loading map…</div>}>
+            <MapPanel
+              plan={plan}
+              selected={selected}
+              onSelect={setPickedId}
+              heatmap={trip.heatmap}
+              heatmapStatus={trip.heatmapStatus}
+              onRetryHeatmap={trip.retryHeatmap}
+            />
+          </Suspense>
           {plan && selected && <CheckpointTable route={selected} spacing={plan.checkpoint_miles} />}
         </div>
       </main>
