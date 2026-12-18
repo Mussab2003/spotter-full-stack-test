@@ -1,0 +1,50 @@
+import type { Heatmap, TripPlan, TripRequest } from '../types'
+import { toHeatmap, toTripPlan, type ServerHeatmap, type ServerPlan } from './mapping'
+
+export class ApiError extends Error {
+  readonly field: string | null
+
+  constructor(message: string, field: string | null = null) {
+    super(message)
+    this.name = 'ApiError'
+    this.field = field
+  }
+}
+
+const BASE = import.meta.env.VITE_API_BASE_URL ?? ''
+/** Set by `npm run dev:sample` only; real builds never contain the sample data. */
+export const USING_SAMPLE_DATA = import.meta.env.MODE === 'sample'
+
+async function post<T>(path: string, body: unknown, signal: AbortSignal): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(BASE + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal,
+    })
+  } catch (error) {
+    if (signal.aborted) throw error
+    throw new ApiError('Could not reach the server. Check your connection and try again.')
+  }
+  const data = await response.json().catch(() => null)
+  if (!response.ok || data === null) {
+    const detail = data?.error
+    throw new ApiError(
+      detail?.message ?? 'The server had a problem planning this trip. Please try again.',
+      detail?.field ?? null,
+    )
+  }
+  return data as T
+}
+
+export async function planTrip(request: TripRequest, signal: AbortSignal): Promise<TripPlan> {
+  if (USING_SAMPLE_DATA) return (await import('./sample')).samplePlan(request)
+  return toTripPlan(await post<ServerPlan>('/api/v1/trips/plan', request, signal))
+}
+
+export async function fetchHeatmap(request: TripRequest, signal: AbortSignal): Promise<Heatmap> {
+  if (USING_SAMPLE_DATA) return (await import('./sample')).sampleHeatmap(request)
+  return toHeatmap(await post<ServerHeatmap>('/api/v1/trips/heatmap', request, signal))
+}
