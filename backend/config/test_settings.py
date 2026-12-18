@@ -13,6 +13,7 @@ os.environ.update(
     REDIS_URL="",
     TOMTOM_API_KEY="",  # never use the developer's real keys
     OPEN_METEO_API_KEY="",
+    WEATHER_CONTACT="",
 )
 
 from config.settings import *  # noqa: E402, F403

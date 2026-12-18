@@ -61,6 +61,7 @@ class TripPlan:
     trip: Trip
     ranked: list[RankedRoute]  # best first
     forecast_failed: bool
+    used_backup_weather: bool
 
 
 def prepare_trip(request: TripRequest) -> Trip:
@@ -112,4 +113,4 @@ def plan_trip(request: TripRequest) -> TripPlan:
         for route in routes
     ]
     entries = {id(report): RankedRoute(*entry, report) for *entry, report in zip(ROUTE_LETTERS, routes, reports)}
-    return TripPlan(trip, [entries[id(report)] for report in rank(reports)], grid.failed)
+    return TripPlan(trip, [entries[id(report)] for report in rank(reports)], grid.failed, grid.used_backup)

@@ -4,10 +4,9 @@ from zoneinfo import ZoneInfo
 import pytest
 from django.test import Client
 
-from providers import http, weather
-from providers.http import NoRouteError, PlaceNotFoundError, ProviderError
-from tests.test_providers import meteo, reply
-from tests.test_routing import CHICAGO, NEW_YORK, valhalla_replies
+from providers.http import NoRouteError, PlaceNotFoundError, ProviderError, ProviderUnavailableError
+from tests.test_routing import CHICAGO, NEW_YORK, reply, valhalla_replies
+from tests.test_weather_providers import met_step, open_meteo_replies
 from trips import services
 from trips.exceptions import InvalidTrip
 from trips.services import resolve_departure
@@ -28,10 +27,14 @@ def post(endpoint="plan", **changes):
     return Client().post(f"/api/v1/trips/{endpoint}", body(**changes), content_type="application/json")
 
 
+def with_weather(weather_replies):
+    """Routes from a saved reply, and weather from the given function."""
+    return lambda url, kwargs: (valhalla_replies if "valhalla" in url else weather_replies)(url, kwargs)
+
+
 @pytest.fixture
 def online(monkeypatch):
-    reply(monkeypatch, http, valhalla_replies)
-    return reply(monkeypatch, weather, meteo)
+    return reply(monkeypatch, with_weather(open_meteo_replies))
 
 
 def test_plan(online):
@@ -59,7 +62,7 @@ def test_heatmap_has_every_hour(online):
 
 def test_heatmap_reuses_the_plans_forecasts(online):
     def locations():
-        return sum(len(kw["params"]["latitude"].split(",")) for _, kw in online)
+        return sum(len(kw["params"]["latitude"].split(",")) for url, kw in online if "open-meteo" in url)
 
     post(checkpoint_miles=10)
     planned = locations()
@@ -77,13 +80,25 @@ def test_no_forecast_means_no_recommendation(online):
 
 def test_weather_outage_still_returns_routes(monkeypatch):
     def down(url, kwargs):
-        raise ProviderError("down")
+        raise ProviderUnavailableError("down")
 
-    reply(monkeypatch, http, valhalla_replies)
-    reply(monkeypatch, weather, down)
+    reply(monkeypatch, with_weather(down))
     data = post().json()
     assert len(data["routes"]) == 2 and data["recommendation"]["route_id"] is None
     assert any("could not be loaded" in w for w in data["warnings"])
+
+
+def test_a_backup_weather_service_is_announced(monkeypatch):
+    def only_met_norway(url, kwargs):
+        if "met.no" not in url:
+            raise ProviderUnavailableError("down")
+        steps = [met_step(hour, 18, next_1_hours=("rain", 0)) for hour in range(80)]
+        return 200, {"properties": {"timeseries": steps}}
+
+    reply(monkeypatch, with_weather(only_met_norway))
+    plan, heatmap = post().json(), post("heatmap").json()
+    assert plan["recommendation"]["route_id"] and plan["routes"][0]["average_risk"] == 2  # 40 mph with 38,000 lb
+    assert all(any("backup" in w for w in data["warnings"]) for data in (plan, heatmap))
 
 
 def test_overweight_load_warns(online):

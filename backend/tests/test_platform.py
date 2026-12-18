@@ -4,6 +4,7 @@ import logging
 import os
 import subprocess
 import sys
+from datetime import UTC, datetime, timedelta
 
 import fakeredis
 import pytest
@@ -185,11 +186,13 @@ def test_routes_are_shared_between_processes(redis_server):
 
 
 def test_the_heatmap_reuses_the_plan_through_redis(redis_server, online):  # noqa: F811
-    assert post().status_code == 200
+    departure = (datetime.now(UTC) + timedelta(hours=3)).isoformat()
+    assert post(departure=departure).status_code == 200
     calls = len(online)
-    assert post().status_code == 200
-    assert len(online) == calls  # every forecast came from Redis
-    assert post("heatmap").status_code == 200
+    assert post(departure=departure).status_code == 200
+    assert len(online) == calls  # every route and forecast came from Redis
+    assert post("heatmap", departure=departure).status_code == 200
+    assert not any("openstreetmap" in url for url, _ in online[calls:])  # the routes were reused
 
 
 def test_a_redis_outage_only_turns_the_cache_and_limits_off(redis_server, online):  # noqa: F811

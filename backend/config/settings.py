@@ -118,6 +118,9 @@ OSRM_URL = env.url("OSRM_URL", "https://router.project-osrm.org")
 PHOTON_URL = env.url("PHOTON_URL", "https://photon.komoot.io")
 OPEN_METEO_URL = env.url("OPEN_METEO_URL", "https://api.open-meteo.com")
 OPEN_METEO_API_KEY = env.text("OPEN_METEO_API_KEY")  # only for their paid servers
+MET_NORWAY_URL = env.url("MET_NORWAY_URL", "https://api.met.no")
+NWS_URL = env.url("NWS_URL", "https://api.weather.gov")
+WEATHER_CONTACT = env.text("WEATHER_CONTACT")  # sent only to the two services above, which ask for one
 
 # --- Logging: one line per event on stdout, each with its request ID
 

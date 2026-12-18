@@ -13,6 +13,10 @@ from .heatmap import Heatmap, HeatmapPoint
 from .services import HEATMAP_HOURS, RankedRoute, TripPlan
 
 LEGAL_GROSS_LB = 80_000
+BACKUP_WEATHER = (
+    "The main weather service was unavailable, so some forecasts come from a backup. "
+    "They are less detailed, and can understate short bursts of rain or snow."
+)
 FORECAST_FAILED = "Some weather forecasts could not be loaded. Affected checkpoints are marked Unknown."
 
 
@@ -41,7 +45,7 @@ def present_heatmap(heatmap: Heatmap) -> dict:
         "start": _local(trip.departure, trip.origin.lat, trip.origin.lon),
         "hours": list(range(HEATMAP_HOURS + 1)),
         "points": [_heatmap_point(point) for point in heatmap.points],
-        "warnings": [FORECAST_FAILED] if heatmap.forecast_failed else [],
+        "warnings": _weather_warnings(heatmap),
     }
 
 
@@ -74,10 +78,22 @@ def _warnings(plan: TripPlan) -> list[str]:
         warnings.append(f"Only {len(plan.ranked)} distinct route(s) were found between these places.")
     if not plan.trip.found.for_trucks:
         warnings.append("Truck routing was unavailable for this trip, so routes and times are for a car.")
-    if plan.forecast_failed:
+    warnings += _weather_warnings(plan)
+    if not plan.forecast_failed and any(entry.report.unknown_miles > 0 for entry in plan.ranked):
+        warnings.append(
+            "Part of this trip is beyond the backup forecast and is marked Unknown."
+            if plan.used_backup_weather
+            else "Part of this trip is beyond the 16-day forecast and is marked Unknown."
+        )
+    return warnings
+
+
+def _weather_warnings(result: TripPlan | Heatmap) -> list[str]:
+    warnings = []
+    if result.used_backup_weather:
+        warnings.append(BACKUP_WEATHER)
+    if result.forecast_failed:
         warnings.append(FORECAST_FAILED)
-    elif any(entry.report.unknown_miles > 0 for entry in plan.ranked):
-        warnings.append("Part of this trip is beyond the 16-day forecast and is marked Unknown.")
     return warnings
 
 

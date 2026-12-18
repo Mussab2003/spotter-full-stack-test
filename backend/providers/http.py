@@ -27,15 +27,25 @@ class PlaceNotFoundError(Exception):
     """The geocoder has no match for the text."""
 
 
-def request_json(method: str, url: str, *, accept=(200,), timeout=(5, 30), max_wait=MAX_RATE_LIMIT_WAIT, **kwargs):
+def request_json(
+    method: str,
+    url: str,
+    *,
+    accept=(200,),
+    timeout=(5, 30),
+    max_wait=MAX_RATE_LIMIT_WAIT,
+    headers: dict[str, str] | None = None,
+    **kwargs,
+):
     """Return (status, parsed JSON), retrying once after a dropped connection or short rate limit.
 
     Errors name the URL without its parameters, and `from None` hides the original
     message, because both can contain an API key that must not reach the logs.
     """
+    headers = {"User-Agent": USER_AGENT, **(headers or {})}
     for attempt in (1, 2):
         try:
-            response = requests.request(method, url, timeout=timeout, headers={"User-Agent": USER_AGENT}, **kwargs)
+            response = requests.request(method, url, timeout=timeout, headers=headers, **kwargs)
         except requests.ConnectionError:
             if attempt == 2:
                 raise ProviderUnavailableError(f"Could not reach {url}") from None

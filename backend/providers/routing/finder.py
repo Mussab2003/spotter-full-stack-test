@@ -1,18 +1,16 @@
 """Tries each routing provider in order until one works."""
 
 import logging
-import time
 from collections.abc import Sequence
 
 from common.cache import SharedCache
 from providers.http import ProviderError, ProviderUnavailableError
+from providers.pauses import Pauses
 
 from .alternatives import three_routes
 from .base import RouteRequest, RouteSet, RoutingProvider
 
 logger = logging.getLogger(__name__)
-
-PAUSE_SECONDS = 60
 
 
 class RouteFinder:
@@ -24,7 +22,7 @@ class RouteFinder:
 
     def __init__(self, providers: Sequence[RoutingProvider]):
         self._providers = tuple(providers)
-        self._paused_until: dict[str, float] = {}
+        self.pauses = Pauses()
         self._cache = SharedCache("routes", seconds=3600)
 
     def find(self, request: RouteRequest) -> RouteSet:
@@ -36,16 +34,12 @@ class RouteFinder:
 
     def _find(self, request: RouteRequest) -> RouteSet:
         usable = [p for p in self._providers if p.can_handle(request)]
-        # A provider that just failed goes last, so trips don't keep waiting on it.
-        for provider in sorted(usable, key=self._is_paused):
+        for provider in self.pauses.last(usable):
             try:
                 return RouteSet(provider.name, provider.for_trucks, three_routes(provider, request))
             except ProviderUnavailableError as error:
                 logger.warning("%s is unavailable (%s); trying the next provider", provider.name, error)
-                self._paused_until[provider.name] = time.monotonic() + PAUSE_SECONDS
+                self.pauses.pause(provider)
             except ProviderError as error:
                 logger.warning("%s failed for this trip (%s); trying the next provider", provider.name, error)
         raise ProviderError("Every routing provider failed")
-
-    def _is_paused(self, provider: RoutingProvider) -> bool:
-        return time.monotonic() < self._paused_until.get(provider.name, float("-inf"))

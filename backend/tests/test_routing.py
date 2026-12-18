@@ -7,9 +7,10 @@ import pytest
 from core.geometry import RoutePath, haversine_miles, overlap
 from providers import http
 from providers.http import NoRouteError, ProviderError, ProviderUnavailableError
+from providers.pauses import PAUSE_SECONDS
 from providers.routing import alternatives, valhalla
 from providers.routing.base import Route, RouteRequest, RoutingProvider
-from providers.routing.finder import PAUSE_SECONDS, RouteFinder
+from providers.routing.finder import RouteFinder
 from providers.routing.osrm import OsrmProvider
 from providers.routing.tomtom import TomTomProvider
 from providers.routing.valhalla import ValhallaProvider

@@ -28,6 +28,7 @@ class Heatmap:
     trip: Trip
     points: list[HeatmapPoint]
     forecast_failed: bool
+    used_backup_weather: bool
 
 
 def build_heatmap(request: TripRequest) -> Heatmap:
@@ -40,7 +41,7 @@ def build_heatmap(request: TripRequest) -> Heatmap:
         weather = [grid.weather_at(lat, lon, time) for time in times]
         risk = [classify(w.wind_mph, w.rain_in_hr, w.snow_in_hr, trip.load_lb) for w in weather]
         points.append(HeatmapPoint(lat, lon, weather, risk))
-    return Heatmap(trip, points, grid.failed)
+    return Heatmap(trip, points, grid.failed, grid.used_backup)
 
 
 def corridor_points(routes: list[Route], spacing: int) -> list[Point]:
