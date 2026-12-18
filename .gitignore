@@ -1,0 +1,5 @@
+# Each app has its own .gitignore; these apply everywhere.
+.env
+.DS_Store
+.idea/
+.vscode/
