@@ -1,0 +1,26 @@
+# Runs the production server locally over plain HTTP.
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      DJANGO_DEBUG: "false"
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local-docker-only}
+      DJANGO_SSL_REDIRECT: "false"
+      REDIS_URL: redis://redis:6379/0
+      TOMTOM_API_KEY: ${TOMTOM_API_KEY:-}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  redis:
+    image: redis:8-alpine
+    # Only a cache: bounded, never saved to disk, and not reachable from outside.
+    command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru --save "" --appendonly no
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
