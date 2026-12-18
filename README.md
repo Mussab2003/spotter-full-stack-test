@@ -1,0 +1,1 @@
+# spotter-full-stack-test
