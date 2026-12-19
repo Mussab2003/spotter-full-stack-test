@@ -11,6 +11,9 @@ export class ApiError extends Error {
   }
 }
 
+/** A long first trip can take over 30 s while backup services answer. The server gives up at 120 s. */
+const TIMEOUT_MS = 125_000
+
 const BASE = import.meta.env.VITE_API_BASE_URL ?? ''
 /** Set by `npm run dev:sample` only; real builds never contain the sample data. */
 export const USING_SAMPLE_DATA = import.meta.env.MODE === 'sample'
@@ -22,10 +25,13 @@ async function post<T>(path: string, body: unknown, signal: AbortSignal): Promis
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
-      signal,
+      signal: AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]),
     })
   } catch (error) {
     if (signal.aborted) throw error
+    if (error instanceof DOMException && error.name === 'TimeoutError') {
+      throw new ApiError('The server took too long to answer. Please try again.')
+    }
     throw new ApiError('Could not reach the server. Check your connection and try again.')
   }
   const data = await response.json().catch(() => null)

@@ -1,5 +1,5 @@
-import { formatDateTime } from '../lib/format'
-import { LAST_HOUR } from '../lib/heatField'
+import { formatDateTime } from '../../lib/format'
+import { LAST_HOUR } from '../../lib/heatField'
 
 interface Props {
   /** ISO time of hour 0, the departure. */

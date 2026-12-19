@@ -45,7 +45,11 @@ export interface ServerHeatmap {
 const toRisk = (level: number | null): Risk => (level === null ? 'unknown' : RISK_LEVELS[level])
 
 /** "Dallas, Texas, United States" reads better, and fits the map, as "Dallas, Texas". */
-const toPlace = ({ name, lat, lon }: ServerPlace) => ({ label: name.replace(/, United States$/, ''), lat, lon })
+const toPlace = ({ name, lat, lon }: ServerPlace) => ({
+  label: name.replace(/, United States$/, ''),
+  lat,
+  lon,
+})
 
 /** Names a route after its first road that no other route uses. */
 function routeName(route: ServerRoute, routes: ServerRoute[]): string {

@@ -1,47 +1,71 @@
-import type { ApiError } from '../api/client'
-import type { TripState } from '../hooks/useTripPlan'
+import { useEffect, useRef } from 'react'
+import type { Loadable } from '../hooks/useTripPlan'
+import { prefersReducedMotion } from '../lib/media'
 import type { TripPlan } from '../types'
 import { RouteCard } from './RouteCard'
 
 interface Props {
-  status: TripState['status']
-  plan: TripPlan | null
+  plan: Loadable<TripPlan>
   warnings: string[]
-  error: ApiError | null
   selectedId: string | null
   onSelect: (id: string) => void
   onRetry: () => void
 }
 
-export function RouteResults({ status, plan, warnings, error, selectedId, onSelect, onRetry }: Props) {
+export function RouteResults({ plan, warnings, selectedId, onSelect, onRetry }: Props) {
+  const section = useRef<HTMLElement>(null)
+  const loading = plan.status === 'loading'
+
+  // On a phone the results start below the screen, so a search would seem to do nothing.
+  useEffect(() => {
+    if (!loading || !section.current) return
+    if (section.current.getBoundingClientRect().top > window.innerHeight * 0.7) {
+      section.current.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+    }
+  }, [loading])
+
   return (
-    <section id="results" className="results" aria-label="Route options" aria-busy={status === 'loading'} tabIndex={-1}>
+    <section
+      ref={section}
+      id="results"
+      className="results"
+      aria-label="Route options"
+      aria-busy={loading}
+      tabIndex={-1}
+    >
       <div aria-live="polite" className="results">
-        {status === 'idle' && (
-          <p className="card muted">Enter a trip to compare three routes by weather risk and travel time.</p>
+        {plan.status === 'idle' && (
+          <p className="card muted">
+            Enter a trip to compare up to three routes by weather risk and travel time.
+          </p>
         )}
-        {status === 'loading' && <LoadingCards />}
+        {loading && <LoadingCards />}
         {/* A field error is shown beside its input, and retrying the same request won't fix it. */}
-        {status === 'error' && !error?.field && (
+        {plan.status === 'error' && !plan.error.field && (
           <div className="banner banner--error" role="alert">
-            <p>{error?.message}</p>
+            <p>{plan.error.message}</p>
             <button type="button" className="secondary" onClick={onRetry}>
               Try again
             </button>
           </div>
         )}
-        {plan && <Summary plan={plan} warnings={warnings} />}
+        {plan.status === 'ready' && <Summary plan={plan.data} warnings={warnings} />}
       </div>
-      {plan?.routes.map((route) => (
-        <RouteCard
-          key={route.id}
-          route={route}
-          departure={plan.departure}
-          recommended={route.id === plan.recommended_route_id}
-          selected={route.id === selectedId}
-          onSelect={onSelect}
-        />
-      ))}
+      {plan.status === 'ready' && plan.data.routes.length > 0 && (
+        <ul className="route-list">
+          {plan.data.routes.map((route) => (
+            <li key={route.id}>
+              <RouteCard
+                route={route}
+                departure={plan.data.departure}
+                recommended={route.id === plan.data.recommended_route_id}
+                selected={route.id === selectedId}
+                onSelect={onSelect}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   )
 }
@@ -87,10 +111,14 @@ function Summary({ plan, warnings }: { plan: TripPlan; warnings: string[] }) {
 function LoadingCards() {
   return (
     <>
-      <p className="muted small">Finding routes and checking the weather along each one… Long trips can take up to half a minute.</p>
-      <div className="skeleton" aria-hidden="true" />
-      <div className="skeleton" aria-hidden="true" />
-      <div className="skeleton" aria-hidden="true" />
+      <p className="muted small">
+        Finding routes and checking the weather along each one… Long trips can take up to half a minute.
+      </p>
+      <div className="route-list" aria-hidden="true">
+        <div className="skeleton" />
+        <div className="skeleton" />
+        <div className="skeleton" />
+      </div>
     </>
   )
 }

@@ -1,0 +1,164 @@
+:root {
+  --ink: #101828;
+  --ink-soft: #3b4656;
+  --muted: #556070;
+  --page: #f3f5f8;
+  --card: #fff;
+  --line: #dde3ea;
+  --line-strong: #c9d1db;
+  --fill: #eef1f5;
+  --accent: #2556e8;
+  --danger: #d13b30;
+  --danger-text: #8e1d15;
+  --heading: 'Space Grotesk Variable', 'Inter Variable', system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--page);
+  font:
+    14px/1.4 'Inter Variable',
+    system-ui,
+    sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+body,
+h1,
+h2,
+p,
+ul,
+fieldset {
+  margin: 0;
+  padding: 0;
+}
+ul {
+  list-style: none;
+}
+fieldset {
+  border: 0;
+  min-width: 0;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+h1,
+h2 {
+  font-family: var(--heading);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+h1 {
+  font-size: 22px;
+}
+h2 {
+  font-size: 18px;
+}
+
+.muted {
+  color: var(--muted);
+}
+.small {
+  font-size: 13px;
+}
+.tiny {
+  font-size: 12px;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 8px;
+  z-index: 10;
+  background: var(--ink);
+  color: #fff;
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-weight: 600;
+}
+.skip-link:focus {
+  left: 8px;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 20px;
+}
+.pill {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  background: var(--fill);
+  border-radius: 999px;
+  padding: 3px 10px;
+  white-space: nowrap;
+}
+.pill--light {
+  align-self: flex-start;
+  background: #fff;
+  color: var(--ink);
+}
+.pill--blue {
+  background: #e7eeff;
+  color: #1b3fa8;
+}
+.pill--dark {
+  background: #2b2140;
+  color: #fff;
+}
+
+.primary {
+  min-height: 48px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 600;
+}
+.primary:hover:enabled {
+  background: #1c47c9;
+}
+.secondary {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  background: #fff;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+.secondary:hover:enabled {
+  background: var(--page);
+}
+
+/* Fingers need bigger targets than a mouse pointer does. */
+@media (pointer: coarse) {
+  .secondary {
+    min-height: 44px;
+  }
+}

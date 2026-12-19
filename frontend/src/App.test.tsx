@@ -1,13 +1,14 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, renderHook, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { ApiError, fetchHeatmap, planTrip } from './api/client'
 import { sampleHeatmap, samplePlan } from './api/sample'
 import App from './App'
+import { useTripPlan } from './hooks/useTripPlan'
 import type { TripRequest } from './types'
 
 // jsdom has no WebGL, so the map itself is checked in the browser instead.
-vi.mock('./components/RouteMap', () => ({ RouteMap: () => <div data-testid="map" /> }))
+vi.mock('./components/map/RouteMap', () => ({ RouteMap: () => <div data-testid="map" /> }))
 
 vi.mock('./api/client', async (original) => ({
   ...(await original<typeof import('./api/client')>()),
@@ -16,7 +17,11 @@ vi.mock('./api/client', async (original) => ({
 }))
 
 const request: TripRequest = {
-  origin: 'Dallas, TX', destination: 'Denver, CO', departure: '2026-12-20T06:00', load_lb: 38000, checkpoint_miles: 50,
+  origin: 'Dallas, TX',
+  destination: 'Denver, CO',
+  departure: '2026-12-20T06:00',
+  load_lb: 38000,
+  checkpoint_miles: 50,
 }
 const plan = samplePlan(request)
 
@@ -47,6 +52,7 @@ it('blocks an invalid trip before calling the server', async () => {
   await userEvent.clear(screen.getByLabelText('Load weight'))
   await search()
   expect(screen.getByRole('alert')).toHaveTextContent('above 0 lb')
+  expect(screen.getByLabelText('Load weight')).toHaveFocus()
   expect(planTrip).not.toHaveBeenCalled()
 })
 
@@ -56,6 +62,7 @@ it('shows a server field error beside its input', async () => {
   await search()
   expect(await screen.findByText('Place not found.')).toBeInTheDocument()
   expect(screen.getByLabelText('Origin')).toBeInvalid()
+  expect(screen.getByLabelText('Origin')).toHaveFocus()
 })
 
 it('lets the user retry after a server failure', async () => {
@@ -79,17 +86,41 @@ it('warns when the results no longer match the form', async () => {
   render(<App />)
   await search()
   await screen.findByText('Route A · Via Amarillo')
-  await userEvent.click(screen.getByRole('button', { name: '10 mi' }))
+  await userEvent.click(screen.getByRole('radio', { name: '10 mi' }))
   expect(screen.getByText(/Trip details changed/)).toBeInTheDocument()
 })
 
 it('shows each warning once, including those only the heatmap has', async () => {
   vi.mocked(planTrip).mockResolvedValue({ ...plan, warnings: ['Backup weather.'] })
   vi.mocked(fetchHeatmap).mockResolvedValue({
-    ...sampleHeatmap(request), warnings: ['Backup weather.', 'Some forecasts are missing.'],
+    ...sampleHeatmap(request),
+    warnings: ['Backup weather.', 'Some forecasts are missing.'],
   })
   render(<App />)
   await search()
   expect(await screen.findByText('Some forecasts are missing.')).toBeInTheDocument()
   expect(screen.getAllByText('Backup weather.')).toHaveLength(1)
+})
+
+it('ignores the answer to a search that a newer one replaced', async () => {
+  let answerFirst: (answer: typeof plan) => void = () => {}
+  vi.mocked(planTrip).mockImplementationOnce(() => new Promise((resolve) => (answerFirst = resolve)))
+  const { result } = renderHook(() => useTripPlan())
+  act(() => void result.current.submit(request))
+  const firstSignal = vi.mocked(planTrip).mock.calls[0][1]
+  await act(() => result.current.submit({ ...request, origin: 'Austin, TX' }))
+  expect(firstSignal.aborted).toBe(true)
+  await act(async () => answerFirst({ ...plan, reason: 'Old answer.' }))
+  expect(result.current.plan).toEqual({ status: 'ready', data: plan })
+})
+
+it('keeps the routes when only the heatmap fails, and can retry it', async () => {
+  vi.mocked(fetchHeatmap).mockRejectedValueOnce(new ApiError('Busy.'))
+  render(<App />)
+  await search()
+  expect(await screen.findByText(/heatmap could not be loaded/)).toBeInTheDocument()
+  expect(screen.getByText('Route A · Via Amarillo')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  expect(await screen.findByRole('slider')).toBeInTheDocument()
+  expect(planTrip).toHaveBeenCalledTimes(1)
 })

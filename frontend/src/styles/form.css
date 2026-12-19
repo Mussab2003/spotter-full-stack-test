@@ -1,0 +1,140 @@
+.trip-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.trip-form label,
+.trip-form legend {
+  font-size: 12px;
+  color: var(--muted);
+}
+.trip-form input {
+  width: 100%;
+  min-width: 0;
+  min-height: 28px;
+  border: 0;
+  padding: 2px 0;
+  font-size: 16px;
+  font-weight: 600;
+  background: transparent;
+}
+.trip-form input:focus-visible {
+  outline: none;
+}
+.place-fields,
+.field {
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+}
+.place-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+}
+.place-field + .place-field {
+  border-top: 1px solid #e6eaf0;
+}
+.place-field:has(input:focus-visible),
+.field:has(input:focus-visible) {
+  outline: 3px solid var(--accent);
+  outline-offset: 1px;
+  border-radius: 12px;
+}
+.field:has(input[aria-invalid='true']),
+.place-field:has(input[aria-invalid='true']) {
+  box-shadow: inset 0 0 0 1px var(--danger);
+  border-radius: 12px;
+}
+.field-body {
+  flex: 1;
+  min-width: 0;
+}
+.origin-mark {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 3px solid var(--ink);
+  flex: none;
+}
+.destination-mark {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--danger);
+  flex: none;
+}
+.field-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.field {
+  flex: 1 1 110px;
+  padding: 10px 14px;
+}
+.field--wide {
+  flex: 1 1 min(210px, 100%);
+}
+.trip-form .field--wide input {
+  font-size: 15px;
+}
+.with-unit {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.field-error {
+  margin-top: -6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--danger-text);
+}
+.hint {
+  font-size: 13px;
+  color: var(--ink-soft);
+  background: var(--page);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.segmented {
+  display: flex;
+  gap: 4px;
+  margin-top: 6px;
+  background: var(--fill);
+  border-radius: 12px;
+  padding: 4px;
+}
+.trip-form .segmented label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 1;
+  min-height: 44px;
+  border-radius: 9px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.segmented label:has(:checked) {
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(16 24 40 / 0.25);
+}
+.segmented label:has(:focus-visible) {
+  outline: 3px solid var(--accent);
+  outline-offset: 1px;
+}
+.trip-form .segmented input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.stale {
+  font-size: 13px;
+  color: #5f4a00;
+  background: #fbf2cc;
+  border-radius: 10px;
+  padding: 10px 12px;
+}

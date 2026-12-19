@@ -73,7 +73,12 @@ export function buildHeatField(points: HeatmapPoint[]): HeatField | null {
   return {
     width,
     height,
-    corners: [[west, north], [east, north], [east, south], [west, south]],
+    corners: [
+      [west, north],
+      [east, north],
+      [east, south],
+      [west, south],
+    ],
     points,
     cellStart,
     pairPoint: Uint32Array.from(pairPoint),

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { formatArrival, formatDateTime, formatDuration, formatMiles, formatReading, tomorrowMorning } from './format'
+import {
+  formatArrival,
+  formatDateTime,
+  formatDuration,
+  formatMiles,
+  formatReading,
+  tomorrowMorning,
+} from './format'
 
 describe('times', () => {
   it('shows the local clock of the place, whatever the browser time zone', () => {

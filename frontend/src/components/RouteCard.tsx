@@ -13,7 +13,13 @@ interface Props {
 
 const BAR_ORDER: Risk[] = [...RISK_LEVELS, 'unknown']
 
-export const RouteCard = memo(function RouteCard({ route, departure, recommended, selected, onSelect }: Props) {
+export const RouteCard = memo(function RouteCard({
+  route,
+  departure,
+  recommended,
+  selected,
+  onSelect,
+}: Props) {
   const miles = route.miles_by_risk
   return (
     <button type="button" className="route-card" aria-pressed={selected} onClick={() => onSelect(route.id)}>
@@ -41,7 +47,10 @@ export const RouteCard = memo(function RouteCard({ route, departure, recommended
         {miles.no_travel > 0 && <Fact label="No travel" value={`${formatMiles(miles.no_travel)} mi`} />}
         <Fact label="Severe" value={`${formatMiles(miles.severe)} mi`} />
         <Fact label="High" value={`${formatMiles(miles.high)} mi`} />
-        <Fact label="Avg risk" value={route.average_risk === null ? 'Unknown' : `${route.average_risk.toFixed(1)} / 4`} />
+        <Fact
+          label="Avg risk"
+          value={route.average_risk === null ? 'Unknown' : `${route.average_risk.toFixed(1)} / 4`}
+        />
         {miles.unknown > 0 && <Fact label="No forecast" value={`${formatMiles(miles.unknown)} mi`} />}
       </span>
     </button>

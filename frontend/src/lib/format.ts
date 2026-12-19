@@ -40,8 +40,8 @@ export function formatMiles(miles: number): string {
   return (miles > 0 ? Math.max(1, Math.round(miles)) : 0).toLocaleString('en-US')
 }
 
-export function formatReading(value: number | null, digits: number, unit: string): string {
-  return value === null ? '–' : `${value.toFixed(digits)} ${unit}`
+export function formatReading(value: number | null, digits: number, unit = ''): string {
+  return value === null ? '–' : `${value.toFixed(digits)} ${unit}`.trimEnd()
 }
 
 /**

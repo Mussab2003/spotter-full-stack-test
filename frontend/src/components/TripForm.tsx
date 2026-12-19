@@ -1,21 +1,17 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type SubmitEvent } from 'react'
 import type { ApiError } from '../api/client'
-import { tomorrowMorning } from '../lib/format'
 import { loadRuleHint } from '../lib/risk'
-import type { Spacing, TripRequest } from '../types'
-
-const SPACINGS: Spacing[] = [10, 25, 50]
-const USUAL_LIMIT_LB = 80_000
-
-interface Fields {
-  origin: string
-  destination: string
-  departure: string
-  weight: string
-  spacing: Spacing
-}
-
-type FieldErrors = Partial<Record<keyof TripRequest, string>>
+import {
+  defaultFields,
+  isSameTrip,
+  SPACINGS,
+  toRequest,
+  USUAL_LIMIT_LB,
+  validate,
+  type FieldErrors,
+  type TripFields,
+} from '../lib/tripForm'
+import type { TripRequest } from '../types'
 
 interface Props {
   /** The request behind the results on screen, used to say when they are out of date. */
@@ -25,57 +21,44 @@ interface Props {
   onSubmit: (request: TripRequest) => void
 }
 
-function toRequest(fields: Fields): TripRequest {
-  return {
-    origin: fields.origin.trim(),
-    destination: fields.destination.trim(),
-    departure: fields.departure,
-    load_lb: Number(fields.weight),
-    checkpoint_miles: fields.spacing,
-  }
-}
-
-function validate(request: TripRequest): FieldErrors {
-  const errors: FieldErrors = {}
-  if (!request.origin) errors.origin = 'Enter where the trip starts.'
-  if (!request.destination) errors.destination = 'Enter where the trip ends.'
-  if (request.origin && request.origin.toLowerCase() === request.destination.toLowerCase()) {
-    errors.destination = 'Choose a destination different from the origin.'
-  }
-  if (!request.departure) errors.departure = 'Choose a departure date and time.'
-  if (!(request.load_lb > 0)) errors.load_lb = 'Enter a load weight above 0 lb.'
-  return errors
-}
-
 export function TripForm({ submitted, loading, error, onSubmit }: Props) {
-  const [fields, setFields] = useState<Fields>(() => ({
-    origin: 'Dallas, TX',
-    destination: 'Denver, CO',
-    departure: tomorrowMorning(),
-    weight: '38000',
-    spacing: 50,
-  }))
+  const form = useRef<HTMLFormElement>(null)
+  const [fields, setFields] = useState(defaultFields)
   const [showErrors, setShowErrors] = useState(false)
 
   const request = toRequest(fields)
-  const changed = submitted !== null && JSON.stringify(request) !== JSON.stringify(submitted)
+  const changed = submitted !== null && !isSameTrip(request, submitted)
 
   const errors: FieldErrors = showErrors ? validate(request) : {}
   // A server complaint about a field stays until something is edited.
   if (error?.field && !changed) errors[error.field as keyof TripRequest] = error.message
 
-  const set = <K extends keyof Fields>(key: K, value: Fields[K]) =>
+  const focusField = (name: string) => form.current?.querySelector<HTMLElement>(`[name="${name}"]`)?.focus()
+
+  // On a phone the field may be off screen by the time the server answers.
+  useEffect(() => {
+    if (error?.field) focusField(error.field)
+  }, [error])
+
+  const set = <K extends keyof TripFields>(key: K, value: TripFields[K]) =>
     setFields((current) => ({ ...current, [key]: value }))
 
-  const handleSubmit = (event: FormEvent) => {
+  const handleSubmit = (event: SubmitEvent) => {
     event.preventDefault()
     setShowErrors(true)
-    if (Object.keys(validate(request)).length === 0) onSubmit(request)
+    const [firstInvalid] = Object.keys(validate(request))
+    if (firstInvalid) focusField(firstInvalid)
+    else onSubmit(request)
   }
 
-  const describe = (key: keyof TripRequest) => ({
+  /** The attributes every text input shares. */
+  const bind = (key: Exclude<keyof TripFields, 'checkpoint_miles'>, hintId?: string) => ({
+    id: key,
+    name: key,
+    value: fields[key],
+    onChange: (event: { target: HTMLInputElement }) => set(key, event.target.value),
     'aria-invalid': errors[key] !== undefined,
-    'aria-describedby': errors[key] ? `${key}-error` : undefined,
+    'aria-describedby': [hintId, errors[key] && `${key}-error`].filter(Boolean).join(' ') || undefined,
   })
   const message = (key: keyof TripRequest) =>
     errors[key] && (
@@ -85,7 +68,7 @@ export function TripForm({ submitted, loading, error, onSubmit }: Props) {
     )
 
   return (
-    <form className="card trip-form" aria-label="Trip details" onSubmit={handleSubmit} noValidate>
+    <form ref={form} className="card trip-form" aria-label="Trip details" onSubmit={handleSubmit} noValidate>
       <h1>Plan your trip</h1>
 
       <div className="place-fields">
@@ -93,15 +76,7 @@ export function TripForm({ submitted, loading, error, onSubmit }: Props) {
           <span className="origin-mark" aria-hidden="true" />
           <div className="field-body">
             <label htmlFor="origin">Origin</label>
-            <input
-              id="origin"
-              type="text"
-              autoComplete="off"
-              placeholder="City, state or address"
-              value={fields.origin}
-              onChange={(e) => set('origin', e.target.value)}
-              {...describe('origin')}
-            />
+            <input type="text" autoComplete="off" placeholder="City, state or address" {...bind('origin')} />
           </div>
         </div>
         <div className="place-field">
@@ -109,13 +84,10 @@ export function TripForm({ submitted, loading, error, onSubmit }: Props) {
           <div className="field-body">
             <label htmlFor="destination">Destination</label>
             <input
-              id="destination"
               type="text"
               autoComplete="off"
               placeholder="City, state or address"
-              value={fields.destination}
-              onChange={(e) => set('destination', e.target.value)}
-              {...describe('destination')}
+              {...bind('destination')}
             />
           </div>
         </div>
@@ -126,28 +98,12 @@ export function TripForm({ submitted, loading, error, onSubmit }: Props) {
       <div className="field-row">
         <div className="field field--wide">
           <label htmlFor="departure">Departure (origin local time)</label>
-          <input
-            id="departure"
-            type="datetime-local"
-            value={fields.departure}
-            onChange={(e) => set('departure', e.target.value)}
-            {...describe('departure')}
-          />
+          <input type="datetime-local" {...bind('departure')} />
         </div>
         <div className="field">
-          <label htmlFor="weight">Load weight</label>
+          <label htmlFor="load_lb">Load weight</label>
           <div className="with-unit">
-            <input
-              id="weight"
-              type="number"
-              inputMode="numeric"
-              min="1"
-              step="any"
-              value={fields.weight}
-              onChange={(e) => set('weight', e.target.value)}
-              aria-invalid={errors.load_lb !== undefined}
-              aria-describedby={errors.load_lb ? 'weight-hint load_lb-error' : 'weight-hint'}
-            />
+            <input type="number" inputMode="numeric" min="1" step="any" {...bind('load_lb', 'load-hint')} />
             <span className="muted">lb</span>
           </div>
         </div>
@@ -155,25 +111,27 @@ export function TripForm({ submitted, loading, error, onSubmit }: Props) {
       {message('departure')}
       {message('load_lb')}
 
-      <p id="weight-hint" className="hint">
+      <p id="load-hint" className="hint">
         {loadRuleHint(request.load_lb)}
         {request.load_lb > USUAL_LIMIT_LB && (
           <strong> Loads above 80,000 lb exceed the usual US gross limit. Check this weight.</strong>
         )}
       </p>
 
-      <fieldset className="spacing">
+      <fieldset>
         <legend>Weather checkpoint spacing</legend>
         <div className="segmented">
           {SPACINGS.map((miles) => (
-            <button
-              key={miles}
-              type="button"
-              aria-pressed={fields.spacing === miles}
-              onClick={() => set('spacing', miles)}
-            >
+            <label key={miles}>
+              <input
+                type="radio"
+                name="checkpoint_miles"
+                value={miles}
+                checked={fields.checkpoint_miles === miles}
+                onChange={() => set('checkpoint_miles', miles)}
+              />
               {miles} mi
-            </button>
+            </label>
           ))}
         </div>
       </fieldset>

@@ -21,19 +21,94 @@ interface SampleRoute {
 
 const ROUTES: SampleRoute[] = [
   {
-    id: 'A', name: 'Via Amarillo', roads: ['US-287', 'I-25'], miles: 801, minutes: 762,
-    geometry: [[-96.8, 32.78], [-97.33, 32.76], [-98.49, 33.91], [-100.2, 34.43], [-101.83, 35.2], [-102.51, 36.06], [-103.15, 36.45], [-104.44, 36.9], [-104.61, 38.25], [-104.82, 38.83], [-104.99, 39.74]],
-    weather: [[0, 8, 0, 0, 0], [100, 14, 0.05, 0, 0], [200, 22, 0.12, 0, 1], [300, 31, 0.08, 0, 1], [400, 38, 0, 0, 2], [500, 41, 0, 0, 2], [600, 33, 0, 0.3, 1], [700, 27, 0, 0.7, 1], [801, 18, 0, 0.9, 1]],
+    id: 'A',
+    name: 'Via Amarillo',
+    roads: ['US-287', 'I-25'],
+    miles: 801,
+    minutes: 762,
+    geometry: [
+      [-96.8, 32.78],
+      [-97.33, 32.76],
+      [-98.49, 33.91],
+      [-100.2, 34.43],
+      [-101.83, 35.2],
+      [-102.51, 36.06],
+      [-103.15, 36.45],
+      [-104.44, 36.9],
+      [-104.61, 38.25],
+      [-104.82, 38.83],
+      [-104.99, 39.74],
+    ],
+    weather: [
+      [0, 8, 0, 0, 0],
+      [100, 14, 0.05, 0, 0],
+      [200, 22, 0.12, 0, 1],
+      [300, 31, 0.08, 0, 1],
+      [400, 38, 0, 0, 2],
+      [500, 41, 0, 0, 2],
+      [600, 33, 0, 0.3, 1],
+      [700, 27, 0, 0.7, 1],
+      [801, 18, 0, 0.9, 1],
+    ],
   },
   {
-    id: 'C', name: 'Via Albuquerque', roads: ['US-287', 'I-40', 'I-25'], miles: 892, minutes: 846,
-    geometry: [[-96.8, 32.78], [-98.49, 33.91], [-100.2, 34.43], [-101.83, 35.2], [-103.72, 35.17], [-104.68, 34.94], [-106.65, 35.08], [-105.94, 35.6], [-105.22, 35.6], [-104.44, 36.9], [-104.61, 38.25], [-104.99, 39.74]],
-    weather: [[0, 8, 0, 0, 0], [150, 18, 0, 0, 0], [300, 27, 0, 0, 1], [450, 36, 0, 0.4, 2], [600, 39, 0, 1.1, 2], [750, 34, 0, 1.4, 2], [892, 20, 0, 0.8, 1]],
+    id: 'C',
+    name: 'Via Albuquerque',
+    roads: ['US-287', 'I-40', 'I-25'],
+    miles: 892,
+    minutes: 846,
+    geometry: [
+      [-96.8, 32.78],
+      [-98.49, 33.91],
+      [-100.2, 34.43],
+      [-101.83, 35.2],
+      [-103.72, 35.17],
+      [-104.68, 34.94],
+      [-106.65, 35.08],
+      [-105.94, 35.6],
+      [-105.22, 35.6],
+      [-104.44, 36.9],
+      [-104.61, 38.25],
+      [-104.99, 39.74],
+    ],
+    weather: [
+      [0, 8, 0, 0, 0],
+      [150, 18, 0, 0, 0],
+      [300, 27, 0, 0, 1],
+      [450, 36, 0, 0.4, 2],
+      [600, 39, 0, 1.1, 2],
+      [750, 34, 0, 1.4, 2],
+      [892, 20, 0, 0.8, 1],
+    ],
   },
   {
-    id: 'B', name: 'Via Wichita', roads: ['I-35', 'I-70', 'I-25'], miles: 780, minutes: 714,
-    geometry: [[-96.8, 32.78], [-97.14, 33.6], [-97.52, 35.47], [-97.34, 37.69], [-97.61, 38.84], [-99.33, 38.88], [-101.71, 39.35], [-103.69, 39.26], [-104.99, 39.74]],
-    weather: [[0, 8, 0, 0, 0], [100, 16, 0.2, 0, 1], [200, 29, 0.45, 0, 2], [300, 40, 0.55, 0, 3], [400, 48, 0.3, 0, 4], [500, 46, 0, 0.2, 4], [600, 36, 0, 1.2, 2], [700, 30, 0, 1.8, 2], [780, 20, 0, 1.4, 2]],
+    id: 'B',
+    name: 'Via Wichita',
+    roads: ['I-35', 'I-70', 'I-25'],
+    miles: 780,
+    minutes: 714,
+    geometry: [
+      [-96.8, 32.78],
+      [-97.14, 33.6],
+      [-97.52, 35.47],
+      [-97.34, 37.69],
+      [-97.61, 38.84],
+      [-99.33, 38.88],
+      [-101.71, 39.35],
+      [-103.69, 39.26],
+      [-104.99, 39.74],
+    ],
+    weather: [
+      [0, 8, 0, 0, 0],
+      [100, 16, 0.2, 0, 1],
+      [200, 29, 0.45, 0, 2],
+      [300, 40, 0.55, 0, 3],
+      [400, 48, 0.3, 0, 4],
+      [500, 46, 0, 0.2, 4],
+      [600, 36, 0, 1.2, 2],
+      [700, 30, 0, 1.8, 2],
+      [780, 20, 0, 1.4, 2],
+    ],
   },
 ]
 
@@ -67,7 +142,14 @@ function buildRoute(sample: SampleRoute, request: TripRequest): Route {
   for (let mile = 0; mile < sample.miles - 1; mile += request.checkpoint_miles) marks.push(mile)
   marks.push(sample.miles)
 
-  const milesByRisk: Record<Risk, number> = { low: 0, moderate: 0, high: 0, severe: 0, no_travel: 0, unknown: 0 }
+  const milesByRisk: Record<Risk, number> = {
+    low: 0,
+    moderate: 0,
+    high: 0,
+    severe: 0,
+    no_travel: 0,
+    unknown: 0,
+  }
   let weighted = 0
   let worst = 0
   const checkpoints = marks.map((mile, i): Checkpoint => {
@@ -78,9 +160,14 @@ function buildRoute(sample: SampleRoute, request: TripRequest): Route {
     weighted += level * owned
     worst = Math.max(worst, level)
     return {
-      mile, lat, lon,
+      mile,
+      lat,
+      lon,
       eta: isoAfter(request.departure, (mile / sample.miles) * sample.minutes),
-      wind_mph: wind, gust_mph: wind + 8, rain_in_hr: rain, snow_in_hr: snow,
+      wind_mph: wind,
+      gust_mph: wind + 8,
+      rain_in_hr: rain,
+      snow_in_hr: snow,
       risk: RISK_LEVELS[level],
     }
   })
@@ -103,7 +190,8 @@ export function samplePlan(request: TripRequest): TripPlan {
     load_lb: request.load_lb,
     checkpoint_miles: request.checkpoint_miles,
     recommended_route_id: 'A',
-    reason: 'It has the fewest high-risk miles of the routes you can drive. It takes 0h 48m longer than the fastest route.',
+    reason:
+      'It has the fewest high-risk miles of the routes you can drive. It takes 0h 48m longer than the fastest route.',
     warnings: [],
     routes: ROUTES.map((route) => buildRoute(route, request)),
   }

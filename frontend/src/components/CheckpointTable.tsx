@@ -3,8 +3,14 @@ import { formatDateTime, formatReading } from '../lib/format'
 import type { Route, Spacing } from '../types'
 import { RiskChip } from './RiskChip'
 
-/** Memoized so moving the forecast slider never re-renders the rows. */
-export const CheckpointTable = memo(function CheckpointTable({ route, spacing }: { route: Route; spacing: Spacing }) {
+/** Memoized so that loading the heatmap or picking the same route again never re-renders the rows. */
+export const CheckpointTable = memo(function CheckpointTable({
+  route,
+  spacing,
+}: {
+  route: Route
+  spacing: Spacing
+}) {
   return (
     <section className="card checkpoints" aria-labelledby="checkpoints-title">
       <div className="checkpoints-head">
@@ -19,9 +25,15 @@ export const CheckpointTable = memo(function CheckpointTable({ route, spacing }:
             <tr>
               <th scope="col">Mile</th>
               <th scope="col">ETA (local)</th>
-              <th scope="col">Wind</th>
-              <th scope="col">Rain</th>
-              <th scope="col">Snow</th>
+              <th scope="col">
+                Wind <span className="unit">mph</span>
+              </th>
+              <th scope="col">
+                Rain <span className="unit">in/h</span>
+              </th>
+              <th scope="col">
+                Snow <span className="unit">in/h</span>
+              </th>
               <th scope="col">Risk</th>
             </tr>
           </thead>
@@ -29,10 +41,17 @@ export const CheckpointTable = memo(function CheckpointTable({ route, spacing }:
             {route.checkpoints.map((c) => (
               <tr key={c.mile}>
                 <th scope="row">{Math.round(c.mile)}</th>
-                <td>{formatDateTime(c.eta)}</td>
-                <td>{formatReading(c.wind_mph, 1, 'mph')}</td>
-                <td>{formatReading(c.rain_in_hr, 2, 'in/h')}</td>
-                <td>{formatReading(c.snow_in_hr, 2, 'in/h')}</td>
+                <td className="eta">
+                  {/* On a phone the two halves stack. */}
+                  {formatDateTime(c.eta)
+                    .split(' · ')
+                    .map((part) => (
+                      <span key={part}>{part}</span>
+                    ))}
+                </td>
+                <td>{formatReading(c.wind_mph, 1)}</td>
+                <td>{formatReading(c.rain_in_hr, 2)}</td>
+                <td>{formatReading(c.snow_in_hr, 2)}</td>
                 <td>
                   <RiskChip risk={c.risk} />
                 </td>
