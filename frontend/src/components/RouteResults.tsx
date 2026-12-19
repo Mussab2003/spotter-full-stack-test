@@ -40,13 +40,15 @@ export function RouteResults({ plan, warnings, selectedId, onSelect, onRetry }: 
           </p>
         )}
         {loading && <LoadingCards />}
-        {/* A field error is shown beside its input, and retrying the same request won't fix it. */}
+        {/* A field error is shown beside its input instead. */}
         {plan.status === 'error' && !plan.error.field && (
           <div className="banner banner--error" role="alert">
             <p>{plan.error.message}</p>
-            <button type="button" className="secondary" onClick={onRetry}>
-              Try again
-            </button>
+            {plan.error.retryable && (
+              <button type="button" className="secondary" onClick={onRetry}>
+                Try again
+              </button>
+            )}
           </div>
         )}
         {plan.status === 'ready' && <Summary plan={plan.data} warnings={warnings} />}

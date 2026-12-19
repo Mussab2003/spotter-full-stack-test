@@ -1,5 +1,6 @@
 """TomTom: truck routing at any distance, with traffic. Needs an API key."""
 
+import re
 from datetime import UTC, datetime, timedelta
 from itertools import pairwise
 
@@ -13,6 +14,8 @@ from .base import METERS_PER_MILE, Route, RouteRequest, RoutingProvider, main_ro
 KG_PER_LB = 0.45359237
 MAX_ALTERNATIVES = 5  # the API's limit; spares replace near-duplicates
 NO_ROUTE_CODES = {"NO_ROUTE_FOUND", "MAP_MATCHING_FAILURE"}
+
+DIRECTION = re.compile(r" [NSEW]$")  # "I-35 N" and "I-35 S" are the same road
 
 
 class TomTomProvider(RoutingProvider):
@@ -88,7 +91,8 @@ def _roads(route: dict) -> tuple[str, ...]:
     road_miles: dict[str, float] = {}
     instructions = route.get("guidance", {}).get("instructions", [])
     for step, following in pairwise(instructions):
-        name = next(iter(step.get("roadNumbers") or []), None) or step.get("street")
+        number = next(iter(step.get("roadNumbers") or []), None)
+        name = DIRECTION.sub("", number) if number else step.get("street")
         if name:
             meters = following["routeOffsetInMeters"] - step["routeOffsetInMeters"]
             road_miles[name] = road_miles.get(name, 0) + meters / METERS_PER_MILE

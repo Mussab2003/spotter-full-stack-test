@@ -161,7 +161,7 @@ def tomtom_reply():
                 "guidance": {
                     "instructions": [
                         {"routeOffsetInMeters": 0, "street": "Main Street"},
-                        {"routeOffsetInMeters": 900, "roadNumbers": ["I-80", "US-6"]},
+                        {"routeOffsetInMeters": 900, "roadNumbers": ["I-80 W", "US-6"]},
                         {"routeOffsetInMeters": 160_934},
                     ]
                 },

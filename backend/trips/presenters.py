@@ -75,7 +75,8 @@ def _warnings(plan: TripPlan) -> list[str]:
     if plan.trip.load_lb > LEGAL_GROSS_LB:
         warnings.append("Loads above 80,000 lb exceed the usual US gross limit. Check this weight.")
     if len(plan.ranked) < ROUTE_COUNT:
-        warnings.append(f"Only {len(plan.ranked)} distinct route(s) were found between these places.")
+        found = "1 distinct route was" if len(plan.ranked) == 1 else f"{len(plan.ranked)} distinct routes were"
+        warnings.append(f"Only {found} found between these places.")
     if not plan.trip.found.for_trucks:
         warnings.append("Truck routing was unavailable for this trip, so routes and times are for a car.")
     warnings += _weather_warnings(plan)

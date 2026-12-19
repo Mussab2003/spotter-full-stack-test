@@ -57,7 +57,9 @@ it('blocks an invalid trip before calling the server', async () => {
 })
 
 it('shows a server field error beside its input', async () => {
-  vi.mocked(planTrip).mockRejectedValue(new ApiError('Place not found.', 'origin'))
+  vi.mocked(planTrip).mockRejectedValue(
+    new ApiError('Place not found.', { field: 'origin', retryable: false }),
+  )
   render(<App />)
   await search()
   expect(await screen.findByText('Place not found.')).toBeInTheDocument()
@@ -72,6 +74,14 @@ it('lets the user retry after a server failure', async () => {
   expect(await screen.findByText('The weather service is busy.')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
   expect(await screen.findByText('Route A · Via Amarillo')).toBeInTheDocument()
+})
+
+it('offers no retry when the trip itself cannot work', async () => {
+  vi.mocked(planTrip).mockRejectedValue(new ApiError('No drivable route.', { retryable: false }))
+  render(<App />)
+  await search()
+  expect(await screen.findByText('No drivable route.')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
 })
 
 it('says do not travel when even the best route is blocked', async () => {

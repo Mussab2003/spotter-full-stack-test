@@ -96,6 +96,7 @@ it('passes on the server message and field', async () => {
   await expect(planTrip(request, signal)).rejects.toMatchObject({
     message: 'No place found.',
     field: 'origin',
+    retryable: false,
   })
 })
 

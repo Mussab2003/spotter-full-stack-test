@@ -11,3 +11,4 @@ graceful_timeout = 30
 max_requests = 1000  # recycle workers now and then, at different times
 max_requests_jitter = 100
 worker_tmp_dir = "/dev/shm" if os.path.isdir("/dev/shm") else None  # noqa: S108 - memory, not disk
+control_socket_disable = True  # unused, and the container user has no home folder to put it in

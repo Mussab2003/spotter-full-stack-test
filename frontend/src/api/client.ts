@@ -1,13 +1,22 @@
 import type { Heatmap, TripPlan, TripRequest } from '../types'
 import { toHeatmap, toTripPlan, type ServerHeatmap, type ServerPlan } from './mapping'
 
-export class ApiError extends Error {
-  readonly field: string | null
+interface ErrorDetails {
+  field?: string | null
+  retryable?: boolean
+}
 
-  constructor(message: string, field: string | null = null) {
+export class ApiError extends Error {
+  /** The form field at fault, if there is one. */
+  readonly field: string | null
+  /** False when the same request would only fail again. */
+  readonly retryable: boolean
+
+  constructor(message: string, { field = null, retryable = true }: ErrorDetails = {}) {
     super(message)
     this.name = 'ApiError'
     this.field = field
+    this.retryable = retryable
   }
 }
 
@@ -37,10 +46,10 @@ async function post<T>(path: string, body: unknown, signal: AbortSignal): Promis
   const data = await response.json().catch(() => null)
   if (!response.ok || data === null) {
     const detail = data?.error
-    throw new ApiError(
-      detail?.message ?? 'The server had a problem planning this trip. Please try again.',
-      detail?.field ?? null,
-    )
+    throw new ApiError(detail?.message ?? 'The server had a problem planning this trip. Please try again.', {
+      field: detail?.field ?? null,
+      retryable: response.status !== 400 && response.status !== 422, // the trip itself is the problem
+    })
   }
   return data as T
 }
