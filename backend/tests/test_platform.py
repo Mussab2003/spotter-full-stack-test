@@ -16,11 +16,11 @@ from rest_framework import serializers, throttling
 
 from common import cache as cache_module
 from common.cache import SharedCache
-from common.limits import ClientRateThrottle
+from common.limits import MAX_BODY_BYTES, ClientRateThrottle
 from common.middleware import RequestIdFilter
 from common.threads import map_in_threads
 from providers.routing import RouteFinder
-from tests.test_api import body, online, post  # noqa: F401 - online is a fixture
+from tests.test_api import body, online, post, post_heatmap  # noqa: F401 - online is a fixture
 from tests.test_routing import FakeProvider, request
 from trips import views
 from trips.exceptions import InvalidTrip
@@ -47,8 +47,9 @@ def assert_matches(field, data, where="response"):
 
 
 def test_responses_match_the_documentation(online):  # noqa: F811
-    assert_matches(PlanSerializer(), post().json())
-    assert_matches(HeatmapSerializer(), post("heatmap").json())
+    plan = post().json()
+    assert_matches(PlanSerializer(), plan)
+    assert_matches(HeatmapSerializer(), post_heatmap(plan).json())
 
 
 def test_documentation_is_served():
@@ -85,7 +86,7 @@ def test_a_missing_field_is_named(field):
 
 
 def test_a_large_body_is_refused():
-    response = Client().post(PLAN, b" " * 20_000, content_type="application/json")
+    response = Client().post(PLAN, b" " * (MAX_BODY_BYTES + 1), content_type="application/json")
     assert response.status_code == 413 and response.json()["error"]["code"] == "body_too_large"
 
 
@@ -185,14 +186,12 @@ def test_routes_are_shared_between_processes(redis_server):
     assert reused.points == planned.points and reused.at(100) == planned.at(100)
 
 
-def test_the_heatmap_reuses_the_plan_through_redis(redis_server, online):  # noqa: F811
+def test_a_repeated_trip_comes_from_redis(redis_server, online):  # noqa: F811
     departure = (datetime.now(UTC) + timedelta(hours=3)).isoformat()
     assert post(departure=departure).status_code == 200
     calls = len(online)
     assert post(departure=departure).status_code == 200
     assert len(online) == calls  # every route and forecast came from Redis
-    assert post("heatmap", departure=departure).status_code == 200
-    assert not any("openstreetmap" in url for url, _ in online[calls:])  # the routes were reused
 
 
 def test_a_redis_outage_only_turns_the_cache_and_limits_off(redis_server, online):  # noqa: F811

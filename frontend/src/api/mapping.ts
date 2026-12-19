@@ -1,6 +1,6 @@
 /** The server's JSON, and how it becomes the shapes in `types.ts`. */
 import { RISK_LEVELS } from '../lib/risk'
-import type { Checkpoint, Heatmap, LonLat, Risk, Route, Spacing, TripPlan } from '../types'
+import type { Checkpoint, Heatmap, LatLon, LonLat, Risk, Route, Spacing, TripPlan } from '../types'
 
 interface ServerTime {
   time: string
@@ -33,6 +33,7 @@ export interface ServerPlan {
   checkpoint_miles: Spacing
   recommendation: { route_id: string | null; reason: string }
   routes: ServerRoute[]
+  heatmap_points: LatLon[]
   warnings: string[]
 }
 
@@ -89,6 +90,7 @@ export function toTripPlan(data: ServerPlan): TripPlan {
     recommended_route_id: data.recommendation.route_id,
     reason: data.recommendation.reason,
     warnings: data.warnings,
+    heatmap_points: data.heatmap_points,
     routes: data.routes.map((route) => toRoute(route, data.routes)),
   }
 }

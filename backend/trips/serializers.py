@@ -7,6 +7,8 @@ from rest_framework import serializers
 
 from core.risk import UNKNOWN_LABEL, Risk
 
+from .corridor import MAX_POINTS
+from .heatmap import HeatmapRequest
 from .services import TripRequest
 
 SPACINGS = (10, 25, 50)
@@ -101,6 +103,42 @@ class TripRequestSerializer(serializers.Serializer):
         return TripRequest(**self.validated_data)
 
 
+@extend_schema_field(
+    {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": MAX_POINTS,
+        "items": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+    }
+)
+class PointsField(serializers.Field):
+    default_error_messages = _messages(f"Send 1 to {MAX_POINTS} points, each as [lat, lon].")
+
+    def to_internal_value(self, data):
+        if isinstance(data, list) and 1 <= len(data) <= MAX_POINTS and all(map(self._is_point, data)):
+            return [(float(lat), float(lon)) for lat, lon in data]
+        self.fail("invalid")
+
+    @staticmethod
+    def _is_point(value) -> bool:
+        return (
+            isinstance(value, list)
+            and len(value) == 2
+            and all(map(_is_number, value))
+            and abs(value[0]) <= 90
+            and abs(value[1]) <= 180
+        )
+
+
+class HeatmapRequestSerializer(serializers.Serializer):
+    points = PointsField(help_text="`heatmap_points` from the plan.")
+    departure = DepartureField(help_text="`departure.time` from the plan. This is hour 0.")
+    load_lb = LoadField(help_text="Cargo weight, without the truck.")
+
+    def to_trip(self) -> HeatmapRequest:
+        return HeatmapRequest(**self.validated_data)
+
+
 # The serializers below only document responses. Pushing thousands of points through
 # DRF fields is slow, so `presenters.py` builds the JSON and a test compares the two.
 
@@ -186,6 +224,10 @@ class PlanSerializer(serializers.Serializer):
     routing_engine = serializers.CharField()
     recommendation = RecommendationSerializer()
     routes = RouteSerializer(many=True, help_text="Best first.")
+    heatmap_points = serializers.ListField(
+        child=serializers.ListField(child=serializers.FloatField(), min_length=2, max_length=2),
+        help_text="[lat, lon] pairs to send to `heatmap`.",
+    )
     warnings = serializers.ListField(child=serializers.CharField())
 
 

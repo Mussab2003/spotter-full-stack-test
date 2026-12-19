@@ -39,6 +39,7 @@ class RouteSet:
     engine: str
     for_trucks: bool
     routes: list[Route]
+    may_be_cached: bool = True
 
 
 class RoutingProvider(ABC):
@@ -46,6 +47,7 @@ class RoutingProvider(ABC):
 
     name: str
     for_trucks: bool
+    may_be_cached = True  # some companies' terms forbid keeping their routes on a server
 
     def can_handle(self, request: RouteRequest) -> bool:
         """False skips this provider without calling it (no key, trip too long)."""

@@ -23,20 +23,22 @@ class RouteFinder:
     def __init__(self, providers: Sequence[RoutingProvider]):
         self._providers = tuple(providers)
         self.pauses = Pauses()
-        self._cache = SharedCache("routes", seconds=3600)
+        self._cache = SharedCache("routes", seconds=3600, version=2)
 
     def find(self, request: RouteRequest) -> RouteSet:
         result = self._cache.get(request)
         if result is None:
             result = self._find(request)
-            self._cache.set(request, result)
+            if result.may_be_cached:
+                self._cache.set(request, result)
         return result
 
     def _find(self, request: RouteRequest) -> RouteSet:
         usable = [p for p in self._providers if p.can_handle(request)]
         for provider in self.pauses.last(usable):
             try:
-                return RouteSet(provider.name, provider.for_trucks, three_routes(provider, request))
+                routes = three_routes(provider, request)
+                return RouteSet(provider.name, provider.for_trucks, routes, provider.may_be_cached)
             except ProviderUnavailableError as error:
                 logger.warning("%s is unavailable (%s); trying the next provider", provider.name, error)
                 self.pauses.pause(provider)

@@ -21,6 +21,7 @@ DIRECTION = re.compile(r" [NSEW]$")  # "I-35 N" and "I-35 S" are the same road
 class TomTomProvider(RoutingProvider):
     name = "tomtom"
     for_trucks = True
+    may_be_cached = False  # clause 11.4 of https://developer.tomtom.com/terms-and-conditions
 
     def __init__(self, api_key: str):
         self._api_key = api_key

@@ -9,7 +9,7 @@ export function Footer() {
         <a href="https://www.weather.gov/">US National Weather Service</a>.
       </p>
       <p>
-        Routes by TomTom, Valhalla or OSRM. Places and roads ©{' '}
+        Routes © TomTom, or by Valhalla or OSRM. Places and roads ©{' '}
         <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.
       </p>
     </footer>

@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import type { TripRequest } from '../types'
+import type { LatLon, TripRequest } from '../types'
 import { fetchHeatmap, planTrip } from './client'
-import type { ServerPlan, ServerRoute } from './mapping'
+import { toTripPlan, type ServerPlan, type ServerRoute } from './mapping'
 
 const request: TripRequest = {
   origin: 'Dallas',
@@ -57,6 +57,7 @@ const serverPlan: ServerPlan = {
   checkpoint_miles: 50,
   recommendation: { route_id: 'A', reason: 'Because.' },
   warnings: [],
+  heatmap_points: [],
   routes: [route('A', ['I-35', 'US-287']), route('B', ['I-35', 'I-70'])],
 }
 
@@ -88,7 +89,13 @@ it('keeps missing heatmap hours as null', async () => {
       warnings: [],
     }),
   )
-  expect((await fetchHeatmap(request, signal)).points[0].risk).toEqual([0, null])
+  const plan = { ...toTripPlan(serverPlan), heatmap_points: [[1, 2]] as LatLon[] }
+  expect((await fetchHeatmap(plan, signal)).points[0].risk).toEqual([0, null])
+  expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+    points: [[1, 2]],
+    departure: '2026-12-20T06:00-06:00',
+    load_lb: 38000,
+  })
 })
 
 it('passes on the server message and field', async () => {

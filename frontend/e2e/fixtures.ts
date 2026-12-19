@@ -59,6 +59,7 @@ export const plan = (checkpoints = 17): ServerPlan => ({
     route('B', 'I-35', 3, 0, checkpoints),
     route('C', 'I-40', -2, 4, checkpoints),
   ],
+  heatmap_points: [[START.lat, START.lon]],
   warnings: ['Some weather came from a backup service.'],
 })
 

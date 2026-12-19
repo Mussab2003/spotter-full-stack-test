@@ -2,6 +2,10 @@
 
 export type Risk = 'low' | 'moderate' | 'high' | 'severe' | 'no_travel' | 'unknown'
 
+/** The order the server uses. */
+export type LatLon = [lat: number, lon: number]
+
+/** The order the map uses. */
 export type LonLat = [lon: number, lat: number]
 
 export type Spacing = 10 | 25 | 50
@@ -57,6 +61,8 @@ export interface TripPlan {
   recommended_route_id: string | null
   reason: string
   warnings: string[]
+  /** Where to ask for the heatmap. */
+  heatmap_points: LatLon[]
   /** Best route first. */
   routes: Route[]
 }

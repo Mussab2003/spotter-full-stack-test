@@ -141,6 +141,16 @@ def test_the_same_trip_is_cached():
     assert provider.calls == 1
 
 
+def test_routes_that_may_not_be_stored_are_fetched_again():
+    provider = FakeProvider("strict")
+    provider.may_be_cached = False
+    finder, trip = RouteFinder([provider]), request()
+    finder.find(trip)
+    finder.find(trip)
+    assert provider.calls == 2
+    assert not TomTomProvider.may_be_cached
+
+
 # --- TomTom. The reply below follows TomTom's documentation; it is not a recording.
 
 

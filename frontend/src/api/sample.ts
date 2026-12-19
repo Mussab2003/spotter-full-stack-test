@@ -193,11 +193,12 @@ export function samplePlan(request: TripRequest): TripPlan {
     reason:
       'It has the fewest high-risk miles of the routes you can drive. It takes 0h 48m longer than the fastest route.',
     warnings: [],
+    heatmap_points: [],
     routes: ROUTES.map((route) => buildRoute(route, request)),
   }
 }
 
-export function sampleHeatmap(request: TripRequest): Heatmap {
+export function sampleHeatmap(plan: TripPlan): Heatmap {
   const points = ROUTES.flatMap((route, r) =>
     Array.from({ length: 30 }, (_, i) => {
       const fraction = i / 29
@@ -210,5 +211,5 @@ export function sampleHeatmap(request: TripRequest): Heatmap {
       return { lat, lon, risk }
     }),
   )
-  return { start: isoAfter(request.departure, 0), points, warnings: [] }
+  return { start: plan.departure, points, warnings: [] }
 }

@@ -27,6 +27,12 @@ def post(endpoint="plan", **changes):
     return Client().post(f"/api/v1/trips/{endpoint}", body(**changes), content_type="application/json")
 
 
+def post_heatmap(plan, **changes):
+    """Asks for the heatmap as the frontend does, with values from the plan."""
+    body = {"points": plan["heatmap_points"], "departure": plan["departure"]["time"], "load_lb": plan["load_lb"]}
+    return Client().post("/api/v1/trips/heatmap", {**body, **changes}, content_type="application/json")
+
+
 def with_weather(weather_replies):
     """Routes from a saved reply, and weather from the given function."""
     return lambda url, kwargs: (valhalla_replies if "valhalla" in url else weather_replies)(url, kwargs)
@@ -53,7 +59,9 @@ def test_plan(online):
 
 
 def test_heatmap_has_every_hour(online):
-    data = post("heatmap").json()
+    plan = post().json()
+    data = post_heatmap(plan).json()
+    assert data["start"] == plan["departure"]
     assert data["hours"] == list(range(49))
     assert len(data["points"]) > 50
     assert all(len(p[k]) == 49 for p in data["points"] for k in ("wind_mph", "risk_level"))
@@ -64,10 +72,31 @@ def test_heatmap_reuses_the_plans_forecasts(online):
     def locations():
         return sum(len(kw["params"]["latitude"].split(",")) for url, kw in online if "open-meteo" in url)
 
-    post(checkpoint_miles=10)
+    plan = post(checkpoint_miles=10).json()
     planned = locations()
-    points = len(post("heatmap", checkpoint_miles=10).json()["points"])
+    calls = len(online)
+    points = len(post_heatmap(plan).json()["points"])
     assert locations() - planned < points * 0.8
+    assert not any("valhalla" in url for url, _ in online[calls:])  # it needs no routes
+
+
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        ("points", []),
+        ("points", None),
+        ("points", [[41.9]]),
+        ("points", [[95, 0]]),
+        ("points", [[41.9, "x"]]),
+        ("points", [[41.9, -87.6]] * 451),
+        ("departure", "2020-01-01T00:00"),
+        ("load_lb", 0),
+    ],
+)
+def test_bad_heatmap_input_names_the_field(online, field, value):
+    plan = {"heatmap_points": [[41.9, -87.6]], "departure": {"time": body()["departure"]}, "load_lb": 1}
+    response = post_heatmap(plan, **{field: value})
+    assert response.status_code == 400 and response.json()["error"]["field"] == field
 
 
 def test_no_forecast_means_no_recommendation(online):
@@ -96,7 +125,8 @@ def test_a_backup_weather_service_is_announced(monkeypatch):
         return 200, {"properties": {"timeseries": steps}}
 
     reply(monkeypatch, with_weather(only_met_norway))
-    plan, heatmap = post().json(), post("heatmap").json()
+    plan = post().json()
+    heatmap = post_heatmap(plan).json()
     assert plan["recommendation"]["route_id"] and plan["routes"][0]["average_risk"] == 2  # 40 mph with 38,000 lb
     assert all(any("backup" in w for w in data["warnings"]) for data in (plan, heatmap))
 

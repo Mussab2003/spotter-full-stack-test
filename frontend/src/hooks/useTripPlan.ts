@@ -26,11 +26,11 @@ export function useTripPlan() {
 
   useEffect(() => () => controller.current?.abort(), [])
 
-  const loadHeatmap = useCallback(async (trip: TripRequest, signal: AbortSignal) => {
+  const loadHeatmap = useCallback(async (data: TripPlan, signal: AbortSignal) => {
     setHeatmap(LOADING)
     try {
-      const data = await fetchHeatmap(trip, signal)
-      if (!signal.aborted) setHeatmap({ status: 'ready', data })
+      const loaded = await fetchHeatmap(data, signal)
+      if (!signal.aborted) setHeatmap({ status: 'ready', data: loaded })
     } catch (cause) {
       if (!signal.aborted) setHeatmap(failure(cause))
     }
@@ -47,7 +47,7 @@ export function useTripPlan() {
         const data = await planTrip(trip, signal)
         if (signal.aborted) return
         setPlan({ status: 'ready', data })
-        if (data.routes.length > 0) await loadHeatmap(trip, signal)
+        if (data.routes.length > 0) await loadHeatmap(data, signal)
       } catch (cause) {
         if (!signal.aborted) setPlan(failure(cause))
       }
@@ -56,8 +56,8 @@ export function useTripPlan() {
   )
 
   const retryHeatmap = useCallback(() => {
-    if (request && controller.current) void loadHeatmap(request, controller.current.signal)
-  }, [request, loadHeatmap])
+    if (plan.status === 'ready' && controller.current) void loadHeatmap(plan.data, controller.current.signal)
+  }, [plan, loadHeatmap])
 
   return { request, plan, heatmap, submit, retryHeatmap }
 }

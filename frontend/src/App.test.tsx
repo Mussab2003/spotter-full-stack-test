@@ -29,7 +29,7 @@ const search = () => userEvent.click(screen.getByRole('button', { name: 'Find sa
 
 beforeEach(() => {
   vi.mocked(planTrip).mockReset().mockResolvedValue(plan)
-  vi.mocked(fetchHeatmap).mockReset().mockResolvedValue(sampleHeatmap(request))
+  vi.mocked(fetchHeatmap).mockReset().mockResolvedValue(sampleHeatmap(plan))
 })
 
 it('shows the recommendation, all routes and the checkpoints of the selected one', async () => {
@@ -103,7 +103,7 @@ it('warns when the results no longer match the form', async () => {
 it('shows each warning once, including those only the heatmap has', async () => {
   vi.mocked(planTrip).mockResolvedValue({ ...plan, warnings: ['Backup weather.'] })
   vi.mocked(fetchHeatmap).mockResolvedValue({
-    ...sampleHeatmap(request),
+    ...sampleHeatmap(plan),
     warnings: ['Backup weather.', 'Some forecasts are missing.'],
   })
   render(<App />)

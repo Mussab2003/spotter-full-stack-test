@@ -7,7 +7,7 @@ from rest_framework import exceptions, parsers, status, throttling
 
 logger = logging.getLogger(__name__)
 
-MAX_BODY_BYTES = 10_000  # a trip is a few hundred bytes
+MAX_BODY_BYTES = 20_000  # a heatmap request can list 450 points
 
 
 class BodyTooLarge(exceptions.APIException):

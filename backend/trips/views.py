@@ -11,7 +11,13 @@ from providers.http import NoRouteError, ProviderError
 from .exceptions import NoRoute, ServiceUnavailable
 from .heatmap import build_heatmap
 from .presenters import present_heatmap, present_plan
-from .serializers import ErrorSerializer, HeatmapSerializer, PlanSerializer, TripRequestSerializer
+from .serializers import (
+    ErrorSerializer,
+    HeatmapRequestSerializer,
+    HeatmapSerializer,
+    PlanSerializer,
+    TripRequestSerializer,
+)
 from .services import plan_trip
 
 logger = logging.getLogger(__name__)
@@ -27,22 +33,30 @@ EXAMPLE = OpenApiExample(
         "checkpoint_miles": 25,
     },
 )
-ERRORS = {
+INPUT_ERRORS = {
     400: OpenApiResponse(ErrorSerializer, "The input is invalid; `field` names the part to fix."),
-    422: OpenApiResponse(ErrorSerializer, "No road connects the places."),
     429: OpenApiResponse(ErrorSerializer, "Too many requests from this client."),
+}
+ROUTE_ERRORS = {
+    422: OpenApiResponse(ErrorSerializer, "No road connects the places."),
     502: OpenApiResponse(ErrorSerializer, "Every map service failed."),
 }
 
 
-class TripView(APIView):
-    """Both endpoints take the same trip and fail in the same ways."""
-
-    def run(self, request, build, present) -> Response:
+class PlanView(APIView):
+    @extend_schema(
+        operation_id="plan_trip",
+        summary="Compare up to three routes by weather risk and travel time",
+        request=TripRequestSerializer,
+        responses={200: PlanSerializer, **INPUT_ERRORS, **ROUTE_ERRORS},
+        examples=[EXAMPLE],
+        tags=["trips"],
+    )
+    def post(self, request):
         serializer = TripRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
-            return Response(present(build(serializer.to_trip())))
+            return Response(present_plan(plan_trip(serializer.to_trip())))
         except NoRouteError:
             raise NoRoute from None
         except ProviderError as error:
@@ -50,28 +64,16 @@ class TripView(APIView):
             raise ServiceUnavailable from None
 
 
-class PlanView(TripView):
-    @extend_schema(
-        operation_id="plan_trip",
-        summary="Compare up to three routes by weather risk and travel time",
-        request=TripRequestSerializer,
-        responses={200: PlanSerializer, **ERRORS},
-        examples=[EXAMPLE],
-        tags=["trips"],
-    )
-    def post(self, request):
-        return self.run(request, plan_trip, present_plan)
-
-
-class HeatmapView(TripView):
+class HeatmapView(APIView):
     @extend_schema(
         operation_id="trip_heatmap",
         summary="Hourly risk along the corridor for 48 hours after departure",
-        description="Call it after `plan` with the same body, whose routes and forecasts it reuses.",
-        request=TripRequestSerializer,
-        responses={200: HeatmapSerializer, **ERRORS},
-        examples=[EXAMPLE],
+        description="Call it after `plan`, with the points and departure from that answer.",
+        request=HeatmapRequestSerializer,
+        responses={200: HeatmapSerializer, **INPUT_ERRORS},
         tags=["trips"],
     )
     def post(self, request):
-        return self.run(request, build_heatmap, present_heatmap)
+        serializer = HeatmapRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        return Response(present_heatmap(build_heatmap(serializer.to_trip())))

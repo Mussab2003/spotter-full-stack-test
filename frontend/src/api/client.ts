@@ -59,7 +59,9 @@ export async function planTrip(request: TripRequest, signal: AbortSignal): Promi
   return toTripPlan(await post<ServerPlan>('/api/v1/trips/plan', request, signal))
 }
 
-export async function fetchHeatmap(request: TripRequest, signal: AbortSignal): Promise<Heatmap> {
-  if (USING_SAMPLE_DATA) return (await import('./sample')).sampleHeatmap(request)
-  return toHeatmap(await post<ServerHeatmap>('/api/v1/trips/heatmap', request, signal))
+/** Sends back the points from the plan, so the server never has to look up or store the routes. */
+export async function fetchHeatmap(plan: TripPlan, signal: AbortSignal): Promise<Heatmap> {
+  if (USING_SAMPLE_DATA) return (await import('./sample')).sampleHeatmap(plan)
+  const body = { points: plan.heatmap_points, departure: plan.departure, load_lb: plan.load_lb }
+  return toHeatmap(await post<ServerHeatmap>('/api/v1/trips/heatmap', body, signal))
 }

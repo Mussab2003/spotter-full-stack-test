@@ -13,6 +13,7 @@ from providers.http import PlaceNotFoundError
 from providers.routing import Route, RouteRequest, RouteSet, find_routes
 from providers.weather import load_forecasts
 
+from .corridor import corridor_points
 from .exceptions import InvalidTrip
 
 MIN_TRIP_MILES = 0.5
@@ -60,6 +61,7 @@ class RankedRoute:
 class TripPlan:
     trip: Trip
     ranked: list[RankedRoute]  # best first
+    corridor: list[Point]  # where the heatmap will ask for weather
     forecast_failed: bool
     used_backup_weather: bool
 
@@ -113,4 +115,6 @@ def plan_trip(request: TripRequest) -> TripPlan:
         for route in routes
     ]
     entries = {id(report): RankedRoute(*entry, report) for *entry, report in zip(ROUTE_LETTERS, routes, reports)}
-    return TripPlan(trip, [entries[id(report)] for report in rank(reports)], grid.failed, grid.used_backup)
+    ranked = [entries[id(report)] for report in rank(reports)]
+    corridor = corridor_points([route.path for route in routes], trip.checkpoint_miles)
+    return TripPlan(trip, ranked, corridor, grid.failed, grid.used_backup)

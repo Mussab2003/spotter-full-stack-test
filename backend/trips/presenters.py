@@ -35,14 +35,15 @@ def present_plan(plan: TripPlan) -> dict:
             "reason": explain([entry.report for entry in plan.ranked]),
         },
         "routes": [_route(entry, place) for place, entry in enumerate(plan.ranked, start=1)],
+        "heatmap_points": [[round(lat, 3), round(lon, 3)] for lat, lon in plan.corridor],
         "warnings": _warnings(plan),
     }
 
 
 def present_heatmap(heatmap: Heatmap) -> dict:
-    trip = heatmap.trip
+    first = heatmap.points[0]  # the origin
     return {
-        "start": _local(trip.departure, trip.origin.lat, trip.origin.lon),
+        "start": _local(heatmap.departure, first.lat, first.lon),
         "hours": list(range(HEATMAP_HOURS + 1)),
         "points": [_heatmap_point(point) for point in heatmap.points],
         "warnings": _weather_warnings(heatmap),
