@@ -69,6 +69,18 @@ def test_explanations():
     assert explain([report(BLOCKED, BLOCKED)]).startswith("Do not travel")
     assert "none can be recommended" in explain([report(NO_WEATHER, NO_WEATHER)])
     partial = explain([report(CALM, NO_WEATHER, hours=2), report(NO_WEATHER, CALM, hours=3)])
-    assert "provisional" in partial and "equal" not in partial
+    assert "provisional" in partial and "weather risk" not in partial
     twin = report(CALM, CALM, hours=2)
     assert "ties" in explain([calm, twin])
+
+
+def test_a_tie_does_not_claim_that_every_route_is_equal():
+    calm, slower = report(CALM, CALM, hours=2), report(CALM, CALM, hours=3)
+    risky = report(HIGH, HIGH, hours=1.5)
+    assert explain(rank([risky, slower, calm])) == (
+        "2 of the 3 routes tie for the lowest weather risk, and this is the faster of them. "
+        "It takes 0h 30m longer than the fastest route."
+    )
+    assert explain(rank([slower, calm])) == (
+        "All routes have the same weather risk, so the travel time decides. It is also the fastest route."
+    )

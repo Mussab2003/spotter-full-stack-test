@@ -47,7 +47,7 @@ def explain(ranked: list[RouteReport]) -> str:
     elif len(ranked) == 1:
         parts.append("This is the only route found.")
     else:
-        parts.append(_deciding_factor(ranking_key(best), ranking_key(ranked[1])))
+        parts.append(_deciding_factor([ranking_key(report) for report in ranked]))
     if len(ranked) > 1:
         extra = round((best.path.total_hours - min(r.path.total_hours for r in ranked)) * 60)
         if extra > 0:
@@ -57,14 +57,22 @@ def explain(ranked: list[RouteReport]) -> str:
     return " ".join(parts)
 
 
-def _deciding_factor(best: tuple, runner_up: tuple) -> str:
+def _deciding_factor(keys: list[tuple]) -> str:
+    best, runner_up = keys[:2]
+    same_weather = sum(key[:-1] == best[:-1] for key in keys)  # all but the travel time
+    if same_weather == len(keys):
+        tie = "All routes have the same weather risk, so the travel time decides."
+    else:
+        tie = (
+            f"{same_weather} of the {len(keys)} routes tie for the lowest weather risk, and this is the faster of them."
+        )
     reasons = (
         lambda a, b: "It is the safest route with a complete forecast.",
         lambda a, b: f"It has the fewest no-travel miles ({a} vs {b} on the next best).",
         lambda a, b: f"It has the fewest severe miles ({a} vs {b} on the next best).",
         lambda a, b: f"It has the fewest high-risk miles ({a} vs {b} on the next best).",
         lambda a, b: f"It has the lowest average risk ({a:.2f} vs {b:.2f} on the next best).",
-        lambda a, b: "Weather risk is equal, so the shorter travel time decides.",
+        lambda a, b: tie,
     )
     for reason, a, b in zip(reasons, best, runner_up):
         if a != b:
