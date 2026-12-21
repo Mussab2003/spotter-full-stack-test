@@ -9,11 +9,12 @@ PAUSE_SECONDS = 60
 class Pauses:
     """Kept per process: each worker finds out about an outage for itself."""
 
-    def __init__(self):
+    def __init__(self, seconds: float = PAUSE_SECONDS):
+        self._seconds = seconds
         self._until: dict[str, float] = {}
 
     def pause(self, provider) -> None:
-        self._until[provider.name] = time.monotonic() + PAUSE_SECONDS
+        self._until[provider.name] = time.monotonic() + self._seconds
 
     def last[P](self, providers: Iterable[P]) -> list[P]:
         """The same order, but with paused providers at the end as a last resort."""

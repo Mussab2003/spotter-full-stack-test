@@ -1,47 +1,39 @@
-"""Place names to coordinates (Photon), and coordinates to time zones (offline)."""
+"""Place names to coordinates, with a backup service, and coordinates to time zones (offline)."""
 
+import logging
 import threading
-from dataclasses import dataclass
+from collections.abc import Callable
 from functools import lru_cache
 from zoneinfo import ZoneInfo
 
-from django.conf import settings
 from timezonefinder import TimezoneFinder
 
 from common.cache import SharedCache
 
-from .http import PlaceNotFoundError, ProviderError, request_json
+from .geocoders import MAX_SUGGESTIONS, Geocoder, PhotonGeocoder, Place, TomTomGeocoder
+from .http import PlaceNotFoundError, ProviderError, ProviderUnavailableError
+from .pauses import Pauses
+
+logger = logging.getLogger(__name__)
+
+# Best first. The next one is asked only when the one before it fails.
+GEOCODERS = (PhotonGeocoder(), TomTomGeocoder())
+pauses = Pauses(seconds=5 * 60)  # longer than for routes, because each letter typed can be a search
 
 _cache = SharedCache("place", seconds=24 * 3600)
 _suggestions = SharedCache("suggestions", seconds=24 * 3600)
-
-MAX_SUGGESTIONS = 5
-# Suggestions are for US trucking, so they leave out other continents, and counties and
-# states, which are too large to drive to. A typed place can still be anywhere.
-SUGGESTION_FILTER = {
-    "bbox": "-170,14,-50,72",
-    "layer": ["house", "street", "locality", "district", "city"],
-}
-
 _finder_lock = threading.Lock()
-
-
-@dataclass(frozen=True)
-class Place:
-    name: str
-    lat: float
-    lon: float
 
 
 def geocode(text: str) -> Place:
     key = _key(text)
     place = _cache.get(key)
     if place is None:
-        places = _search(text, {"limit": 1}, timeout=(5, 10))
-        if not places:
+        geocoder, place = _ask(lambda geocoder: geocoder.find(text))
+        if place is None:
             raise PlaceNotFoundError(text)
-        place = places[0]
-        _cache.set(key, place)
+        if geocoder.may_be_cached:
+            _cache.set(key, place)
     return place
 
 
@@ -54,37 +46,32 @@ def suggest(text: str) -> list[str]:
     key = _key(text)
     names = _suggestions.get(key)
     if names is None:
-        # A few spares, because places with the same name are shown once.
-        options = {"limit": MAX_SUGGESTIONS + 3, **SUGGESTION_FILTER}
+        geocoder, places = _ask(lambda geocoder: geocoder.suggest(text))
         found: dict[str, Place] = {}
-        for place in _search(text, options, timeout=(2, 4), max_wait=0):
-            found.setdefault(place.name.removesuffix(", United States"), place)
+        for place in places:
+            found.setdefault(place.short_name, place)
         names = list(found)[:MAX_SUGGESTIONS]
-        _cache.set_many({_key(name): found[name] for name in names})
-        _suggestions.set(key, names)
+        if geocoder.may_be_cached:
+            _cache.set_many({_key(name): found[name] for name in names})
+            _suggestions.set(key, names)
     return names
+
+
+def _ask[T](question: Callable[[Geocoder], T]) -> tuple[Geocoder, T]:
+    """The first answer, and who gave it. Finding nothing is an answer, not a failure."""
+    for geocoder in pauses.last(g for g in GEOCODERS if g.can_handle()):
+        try:
+            return geocoder, question(geocoder)
+        except ProviderUnavailableError as error:
+            logger.warning("%s is unavailable (%s); trying the next place search", geocoder.name, error)
+            pauses.pause(geocoder)
+        except ProviderError as error:
+            logger.warning("%s failed (%s); trying the next place search", geocoder.name, error)
+    raise ProviderError("Every place search failed")
 
 
 def _key(text: str) -> str:
     return " ".join(text.lower().split())
-
-
-def _search(text: str, options: dict, **limits) -> list[Place]:
-    params = {"q": text, "lang": "en", **options}
-    _, body = request_json("GET", f"{settings.PHOTON_URL}/api/", params=params, **limits)
-    try:
-        return [_place(feature, text) for feature in body["features"]]
-    except (KeyError, TypeError, ValueError, AttributeError) as error:
-        raise ProviderError("Unexpected geocoder response") from error
-
-
-def _place(feature: dict, text: str) -> Place:
-    lon, lat = feature["geometry"]["coordinates"]
-    details = feature["properties"]
-    # Most addresses have no name of their own.
-    address = " ".join(filter(None, (details.get("housenumber"), details.get("street"))))
-    names = [details.get("name") or address, *(details.get(k) for k in ("city", "state", "country"))]
-    return Place(", ".join(dict.fromkeys(n for n in names if n)) or text, lat, lon)
 
 
 @lru_cache(maxsize=1)

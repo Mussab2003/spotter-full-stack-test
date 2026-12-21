@@ -2,8 +2,8 @@ import pytest
 from django.test import Client
 
 from common.limits import SuggestionRateThrottle
-from providers import geocoding
-from providers.http import PlaceNotFoundError, ProviderError
+from providers import geocoding, http
+from providers.http import PlaceNotFoundError, ProviderError, ProviderUnavailableError
 
 
 def feature(lat=32.8, lon=-96.8, **details):
@@ -18,7 +18,7 @@ def photon(monkeypatch, *features):
         asked.append(params)
         return 200, {"features": list(features)}
 
-    monkeypatch.setattr(geocoding, "request_json", fake)
+    monkeypatch.setattr(http, "request_json", fake)
     return asked
 
 
@@ -68,7 +68,7 @@ def test_a_failed_search_is_reported(monkeypatch):
     def down(*args, **kwargs):
         raise ProviderError("down")
 
-    monkeypatch.setattr(geocoding, "request_json", down)
+    monkeypatch.setattr(http, "request_json", down)
     assert places("dal").status_code == 502
 
 
@@ -77,3 +77,96 @@ def test_typing_has_its_own_rate_limit(monkeypatch):
     monkeypatch.setattr(SuggestionRateThrottle, "THROTTLE_RATES", {"suggestions": "2/min"})
     assert [places("dal").status_code for _ in range(3)] == [200, 200, 429]
     assert Client().post("/api/v1/trips/plan", "{}", content_type="application/json").status_code == 400
+
+
+# --- TomTom, the backup
+
+
+def tomtom_result(score=1.0, poi=None, **address):
+    address = {"country": "United States", "freeformAddress": "somewhere", **address}
+    return {
+        "address": address,
+        "position": {"lat": 39.7, "lon": -105.0},
+        "matchConfidence": {"score": score},
+        **({"poi": {"name": poi}} if poi else {}),
+    }
+
+
+@pytest.fixture
+def photon_is_down(monkeypatch, settings):
+    """Photon fails, and TomTom answers with `results[service]`. Returns those and the calls."""
+    settings.TOMTOM_API_KEY = "key"
+    results, calls = {}, []
+
+    def fake(method, url, params, **kwargs):
+        calls.append(url)
+        if "tomtom" not in url:
+            raise ProviderUnavailableError("down")
+        service = url.split("/search/2/")[1].split("/")[0]
+        return 200, {"results": results.get(params.get("idxSet", service), [])}
+
+    monkeypatch.setattr(http, "request_json", fake)
+    return results, calls
+
+
+def test_the_backup_finds_places_and_the_failed_service_rests(photon_is_down):
+    results, calls = photon_is_down
+    results["geocode"] = [tomtom_result(municipality="Denver", countrySubdivisionName="Colorado")]
+    for _ in range(2):  # asked again, because TomTom's answers may not be stored
+        assert geocoding.geocode("Denver, CO") == geocoding.Place("Denver, Colorado, United States", 39.7, -105.0)
+    assert ["tomtom" in url for url in calls] == [False, True, True]
+    assert "Denver%2C%20CO" in calls[1]
+
+
+def test_the_backup_finds_landmarks_but_not_nonsense(photon_is_down):
+    results, _ = photon_is_down
+    results["geocode"] = [tomtom_result(score=0.77, streetName="Spring House Road")]
+    results["search"] = [tomtom_result(poi="The White House", municipality="Washington")]
+    assert geocoding.geocode("White House").short_name == "The White House, Washington"
+    results.clear()
+    with pytest.raises(PlaceNotFoundError):
+        geocoding.geocode("zzqqxx")
+
+
+def test_the_backup_suggests_matching_cities_first(photon_is_down):
+    results, _ = photon_is_down
+    results["Geo"] = [
+        tomtom_result(municipality="Aurora", countrySubdivisionName="Colorado"),
+        tomtom_result(municipality="Denver", countrySubdivisionName="Colorado"),
+    ]
+    results["POI,PAD,Addr,Str"] = [
+        tomtom_result(poi="Denver Zoo", municipality="Denver"),
+        tomtom_result(streetNumber="12", streetName="Denver Road", municipality="Boise"),
+    ]
+    assert places("Denver, C").json() == {"places": ["Denver, Colorado", "Denver Zoo, Denver", "12 Denver Road, Boise"]}
+
+
+@pytest.mark.parametrize(
+    ("typed", "expected"),
+    [
+        ("Denver, C", ["Denver, Colorado", "Denver City, Texas"]),  # the finished name comes first
+        ("dever", ["Denver City, Texas", "Denver, Colorado"]),
+        ("dallas", []),
+    ],
+)
+def test_the_backup_allows_typing_mistakes_in_cities(photon_is_down, typed, expected):
+    results, _ = photon_is_down
+    results["Geo"] = [
+        tomtom_result(municipality="Denver City", countrySubdivisionName="Texas"),
+        tomtom_result(municipality="Denver", countrySubdivisionName="Colorado"),
+    ]
+    assert places(typed).json() == {"places": expected}
+
+
+def test_the_backup_suggests_airports_not_businesses_named_after_them(photon_is_down):
+    results, _ = photon_is_down
+    results["POI,PAD,Addr,Str"] = [tomtom_result(poi="Ohare Airport Taxi")]
+    results["POI"] = [tomtom_result(poi="Chicago O'Hare International Airport")]
+    assert places("ohare airport").json() == {"places": ["Chicago O'Hare International Airport"]}
+
+
+def test_an_unexpected_backup_reply_is_reported(photon_is_down):
+    results, _ = photon_is_down
+    results["geocode"] = [{"matchConfidence": {"score": 1}}]
+    with pytest.raises(ProviderError):
+        geocoding.geocode("Denver")

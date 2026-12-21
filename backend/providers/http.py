@@ -63,8 +63,9 @@ def request_json(
     for attempt in (1, 2):
         try:
             response = session.request(method, url, timeout=timeout, headers=headers, **kwargs)
-        except requests.ConnectionError:
-            if attempt == 2:
+        except requests.ConnectionError as error:
+            # A server that never picked up is likely down, so a second wait would be wasted.
+            if attempt == 2 or isinstance(error, requests.ConnectTimeout):
                 raise ProviderUnavailableError(f"Could not reach {url}") from None
             continue
         except requests.RequestException as error:

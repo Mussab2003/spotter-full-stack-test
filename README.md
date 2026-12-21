@@ -34,7 +34,7 @@ This starts the API on port 8000, and Redis for its cache. Check it at http://lo
 | Apply a code or `.env` change | `docker compose up --build -d` |
 | Stop | `docker compose down` |
 
-**Optional TomTom key:** copy `.env.example` to `.env`, set `TOMTOM_API_KEY`, and run the start command again. TomTom is then tried first for truck routes. Without a key, the app uses free public routing servers.
+**Optional TomTom key:** copy `.env.example` to `.env`, set `TOMTOM_API_KEY`, and run the start command again. TomTom is then tried first for truck routes, and is the backup for place search. Without a key, the app uses free public servers.
 
 ### 2. Frontend
 

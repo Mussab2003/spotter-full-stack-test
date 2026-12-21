@@ -53,7 +53,7 @@ The same environment can run the API with automatic reloading: `python manage.py
 
 `heatmap` takes values from that answer, so it needs no routes of its own and reuses the cached forecasts: `{"points": heatmap_points, "departure": departure.time, "load_lb": load_lb}`.
 
-`places` suggests addresses, streets and cities in North America. A suggested name used as `origin` or `destination` means exactly that place, because the server remembers it for a day. It has its own limit of 120 requests a minute, so typing never uses up the searches.
+`places` suggests addresses, streets and cities in North America. A suggested name used as `origin` or `destination` means exactly that place, because the server remembers it for a day (TomTom's are looked up again, as its terms forbid storing them). It has its own limit of 120 requests a minute, so typing never uses up the searches.
 
 `origin` and `destination` can also be coordinates, such as `{"lat": 39.739, "lon": -104.99}`. `departure` is local time at the origin unless it has a UTC offset. `checkpoint_miles` is 10, 25 (default) or 50.
 
@@ -96,6 +96,10 @@ Routes from Valhalla and OSRM are cached for an hour. TomTom routes are never st
 TomTom's free plan refuses more than 5 requests a second, which is about one search. Requests are spread out to stay within it, so searches made at the same moment take a few seconds longer instead of losing routes.
 
 To add a company, write a subclass and add it to the list in `providers/routing/__init__.py`.
+
+## Place search
+
+[Photon](https://photon.komoot.io) finds places without a key. If it fails, TomTom takes over for 5 minutes, using the same key as its routes. Without a key there is no backup, so set `TOMTOM_API_KEY` when hosting the app. Each company is a class in `providers/geocoders.py`.
 
 ## Weather providers
 

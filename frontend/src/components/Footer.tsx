@@ -10,7 +10,7 @@ export function Footer() {
       </p>
       <p>
         Routes © TomTom, or by Valhalla or OSRM. Places and roads ©{' '}
-        <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.
+        <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> or TomTom.
       </p>
     </footer>
   )

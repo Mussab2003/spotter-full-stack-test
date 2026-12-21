@@ -52,7 +52,7 @@ def test_a_long_rate_limit_fails_at_once(monkeypatch, headers):
 
 
 def test_timeouts_and_server_errors_fail(monkeypatch):
-    for bad in (requests.Timeout(), response(500)):
+    for bad in (requests.Timeout(), requests.ConnectTimeout(), response(500)):
         replies(monkeypatch, bad)
         with pytest.raises(http.ProviderError):
             http.request_json("GET", "x")
