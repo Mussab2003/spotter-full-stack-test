@@ -95,6 +95,14 @@ test('brings the results into view on a phone', async ({ page }) => {
   await expect(page.getByRole('heading', { name: '3 route options' })).toBeInViewport()
 })
 
+test('keeps the map in view after a search on a small laptop', async ({ page }) => {
+  await page.setViewportSize({ width: 1150, height: 700 })
+  await openApp(page)
+  await search(page)
+  await expect(page.getByRole('slider')).toBeInViewport()
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+})
+
 test('a full trip works from the keyboard', async ({ page }) => {
   await openApp(page)
   await page.getByLabel('Origin', { exact: true }).focus()

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { Loadable } from '../hooks/useTripPlan'
-import { prefersReducedMotion } from '../lib/media'
+import { isWideLayout, prefersReducedMotion } from '../lib/media'
 import type { TripPlan } from '../types'
 import { RouteCard } from './RouteCard'
 
@@ -17,8 +17,9 @@ export function RouteResults({ plan, warnings, selectedId, onSelect, onRetry }: 
   const loading = plan.status === 'loading'
 
   // On a phone the results start below the screen, so a search would seem to do nothing.
+  // Beside the map there is no need to scroll, and it would hide the map.
   useEffect(() => {
-    if (!loading || !section.current) return
+    if (!loading || !section.current || isWideLayout()) return
     if (section.current.getBoundingClientRect().top > window.innerHeight * 0.7) {
       section.current.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
     }

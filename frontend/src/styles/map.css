@@ -146,6 +146,10 @@
   accent-color: var(--accent);
   cursor: pointer;
 }
+.forecast input:focus-visible {
+  outline-offset: -4px; /* clear of the hours below */
+  border-radius: 12px;
+}
 .forecast-scale {
   display: flex;
   justify-content: space-between;

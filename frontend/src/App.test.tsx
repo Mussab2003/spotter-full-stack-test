@@ -104,6 +104,10 @@ it('shows a server field error beside its input', async () => {
   expect(await screen.findByText('Place not found.')).toBeInTheDocument()
   expect(screen.getByLabelText('Origin')).toBeInvalid()
   expect(screen.getByLabelText('Origin')).toHaveFocus()
+
+  await userEvent.type(screen.getByLabelText('Origin'), 'x')
+  expect(screen.queryByText('Place not found.')).not.toBeInTheDocument()
+  expect(screen.queryByText(/Trip details changed/)).not.toBeInTheDocument() // there are no results to update
 })
 
 it('lets the user retry after a server failure', async () => {

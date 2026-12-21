@@ -1,7 +1,7 @@
 import { Popup, type GeoJSONSource, type Map as MapLibreMap, type MapLayerMouseEvent } from 'maplibre-gl'
 import { useEffect } from 'react'
 import { formatDateTime, formatReading } from '../../lib/format'
-import { controlsCoverMap } from '../../lib/media'
+import { isWideLayout } from '../../lib/media'
 import { RISK_STYLE } from '../../lib/risk'
 import type { Checkpoint, TripPlan } from '../../types'
 
@@ -27,7 +27,7 @@ export function useCheckpoints(map: MapLibreMap | null, plan: TripPlan | null, s
       const checkpoint = route.checkpoints[event.features?.[0]?.properties.index]
       if (!checkpoint) return
       // Opens on the side where no control would hide it.
-      popup.setPadding(controlsCoverMap() ? { top: 70, bottom: 160, left: 10, right: 10 } : NO_PADDING)
+      popup.setPadding(isWideLayout() ? { top: 70, bottom: 160, left: 10, right: 10 } : NO_PADDING)
       popup.setLngLat([checkpoint.lon, checkpoint.lat]).setDOMContent(popupContent(checkpoint)).addTo(map)
     }
     const subscriptions = [

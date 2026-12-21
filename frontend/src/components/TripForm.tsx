@@ -15,7 +15,7 @@ import type { TripRequest } from '../types'
 import { PlaceField } from './PlaceField'
 
 interface Props {
-  /** The request behind the results on screen, used to say when they are out of date. */
+  /** The last search, used to say when its results are out of date. */
   submitted: TripRequest | null
   loading: boolean
   error: ApiError | null
@@ -132,7 +132,7 @@ export function TripForm({ submitted, loading, error, onSubmit }: Props) {
       <button type="submit" className="primary" aria-disabled={loading}>
         {loading ? 'Finding routes…' : 'Find safest route'}
       </button>
-      {changed && !loading && (
+      {changed && !loading && !error && (
         <p className="stale" role="status">
           Trip details changed. Search again to update the results.
         </p>

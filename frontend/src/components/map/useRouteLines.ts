@@ -1,6 +1,6 @@
 import { LngLatBounds, type GeoJSONSource, type Map as MapLibreMap } from 'maplibre-gl'
 import { useEffect } from 'react'
-import { controlsCoverMap, prefersReducedMotion } from '../../lib/media'
+import { isWideLayout, prefersReducedMotion } from '../../lib/media'
 import type { TripPlan } from '../../types'
 
 /** Draws every route, frames the trip, and highlights the selected route. */
@@ -70,7 +70,7 @@ export function useRouteLines(
 function framePadding(map: MapLibreMap) {
   const { clientWidth, clientHeight } = map.getContainer()
   const side = Math.max(72, clientWidth * 0.1)
-  const [top, bottom] = controlsCoverMap() ? [110, 190] : [48, 80]
+  const [top, bottom] = isWideLayout() ? [110, 190] : [48, 80]
   // Padding must leave room for the trip itself on a short map.
   const scale = Math.min(1, (clientHeight * 0.6) / (top + bottom))
   return { top: top * scale, bottom: bottom * scale, left: side, right: side }
