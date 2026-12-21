@@ -215,7 +215,7 @@
 }
 
 /* On small screens the controls sit around the map, so they don't cover the routes. */
-@media (max-width: 960px) {
+@media (max-width: 1120px) {
   .map-stage,
   .map-panel--empty {
     height: clamp(320px, 60svh, 560px);
@@ -260,6 +260,9 @@
   }
   .heat-toggle {
     width: 100%;
+  }
+  .endpoint span {
+    max-width: 140px;
   }
   .map-canvas .maplibregl-ctrl-top-right {
     display: none; /* pinch to zoom instead */

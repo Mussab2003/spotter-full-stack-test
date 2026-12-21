@@ -48,7 +48,8 @@ input {
 button {
   cursor: pointer;
 }
-button:disabled {
+button:disabled,
+button[aria-disabled='true'] {
   cursor: default;
   opacity: 0.6;
 }
@@ -116,11 +117,6 @@ h2 {
   padding: 3px 10px;
   white-space: nowrap;
 }
-.pill--light {
-  align-self: flex-start;
-  background: #fff;
-  color: var(--ink);
-}
 .pill--blue {
   background: #e7eeff;
   color: #1b3fa8;
@@ -139,7 +135,7 @@ h2 {
   font-size: 16px;
   font-weight: 600;
 }
-.primary:hover:enabled {
+.primary:hover:not([aria-disabled='true']) {
   background: #1c47c9;
 }
 .secondary {

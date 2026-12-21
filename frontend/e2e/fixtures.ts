@@ -80,6 +80,11 @@ export async function openApp(page: Page, options: { plan?: ServerPlan } = {}) {
   await page.route('https://tiles.openfreemap.org/**', (request) => request.abort())
   await page.route('**/api/v1/trips/plan', (request) => request.fulfill({ json: options.plan ?? plan() }))
   await page.route('**/api/v1/trips/heatmap', (request) => request.fulfill({ json: heatmap() }))
+  await page.route('**/api/v1/trips/places?*', (request) =>
+    request.fulfill({
+      json: { places: ['Austin, Texas', '1600 Pennsylvania Avenue Northwest, Washington, DC'] },
+    }),
+  )
   await page.goto('/')
 }
 

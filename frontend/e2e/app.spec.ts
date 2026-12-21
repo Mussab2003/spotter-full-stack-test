@@ -6,7 +6,10 @@ const SCREENS = [
   { name: 'small phone', width: 320, height: 640 },
   { name: 'phone', width: 390, height: 844 },
   { name: 'phone on its side', width: 844, height: 390 },
+  { name: 'large phone', width: 600, height: 960 },
   { name: 'tablet', width: 768, height: 1024 },
+  { name: 'tablet on its side', width: 1024, height: 768 },
+  { name: 'narrow laptop', width: 1121, height: 800 },
   { name: 'laptop', width: 1280, height: 800 },
 ]
 
@@ -52,6 +55,37 @@ test('selecting on the map, in the cards and by slider all work together', async
   await slider.fill('30')
   await expect(slider).toHaveAttribute('aria-valuetext', /30 hours after departure/)
   await expect.poll(async () => (await map.screenshot()).equals(before)).toBe(false)
+})
+
+test('suggestions fit a small phone and have no accessibility problems', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await openApp(page)
+  await page.getByLabel('Destination').fill('aus')
+  const list = page.getByRole('listbox')
+  await expect(list).toBeVisible()
+  await page.keyboard.press('ArrowDown')
+  const box = (await list.boundingBox())!
+  expect(box.x).toBeGreaterThanOrEqual(0)
+  expect(box.x + box.width).toBeLessThanOrEqual(320)
+  const { violations } = await new AxeBuilder({ page }).analyze()
+  expect(violations.map((v) => `${v.id}: ${v.nodes[0].target}`)).toEqual([])
+  await page.keyboard.press('Enter')
+  await expect(page.getByLabel('Destination')).toHaveValue('Austin, Texas')
+})
+
+test('keeps the trip in view when the screen is turned', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 })
+  await openApp(page)
+  await search(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect
+    .poll(async () => {
+      const map = (await page.locator('.map-stage').boundingBox())!
+      const ends = await page.locator('.endpoint').all()
+      const boxes = await Promise.all(ends.map(async (end) => (await end.boundingBox())!))
+      return boxes.map((b) => b.x >= map.x && b.x + b.width <= map.x + map.width)
+    })
+    .toEqual([true, true])
 })
 
 test('brings the results into view on a phone', async ({ page }) => {

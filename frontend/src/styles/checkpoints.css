@@ -67,7 +67,7 @@
 .checkpoints .unit {
   font-weight: 400;
 }
-@media (max-width: 560px) {
+@media (max-width: 640px) {
   .table-scroll {
     max-height: 70svh;
   }
@@ -104,9 +104,21 @@
     padding: 3px 7px;
   }
 }
-@media (max-width: 360px) {
+@media (max-width: 430px) {
   .checkpoints .risk-dot {
     display: none; /* the chip itself is already coloured */
+  }
+}
+@media (max-width: 360px) {
+  .checkpoints {
+    padding: 14px 8px;
+  }
+  .checkpoints table {
+    font-size: 12px;
+  }
+  .checkpoints .risk-chip {
+    padding: 3px 5px;
+    font-size: 11px;
   }
   .checkpoints th,
   .checkpoints td {

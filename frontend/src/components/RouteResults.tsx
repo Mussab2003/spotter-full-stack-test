@@ -89,23 +89,20 @@ function Summary({ plan, warnings }: { plan: TripPlan; warnings: string[] }) {
         <p className="muted small">
           Ranked by no-travel, severe, then high-risk miles; then average risk; then time.
         </p>
+        {best && !blocked && <p className="reason small">{plan.reason}</p>}
       </div>
       {warnings.map((warning) => (
         <p key={warning} className="banner">
           {warning}
         </p>
       ))}
-      <div className="recommendation">
-        <span className="pill pill--light">
-          {!best ? 'No recommendation' : blocked ? 'Do not travel · least risky option' : 'Recommended'}
-        </span>
-        {best && (
-          <div className="recommendation-name">
-            Route {best.id} · {best.name}
-          </div>
-        )}
-        <p>{plan.reason}</p>
-      </div>
+      {/* The cards mark a normal pick themselves, so only a missing or unsafe one needs a banner. */}
+      {!best && <p className="banner">{plan.reason}</p>}
+      {blocked && (
+        <p className="banner banner--error">
+          {plan.reason} Route {best.id} is the least risky option.
+        </p>
+      )}
     </>
   )
 }

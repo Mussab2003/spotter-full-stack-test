@@ -1,6 +1,6 @@
 import { LngLatBounds, type GeoJSONSource, type Map as MapLibreMap } from 'maplibre-gl'
 import { useEffect } from 'react'
-import { matchesMedia, prefersReducedMotion } from '../../lib/media'
+import { controlsCoverMap, prefersReducedMotion } from '../../lib/media'
 import type { TripPlan } from '../../types'
 
 /** Draws every route, frames the trip, and highlights the selected route. */
@@ -24,7 +24,20 @@ export function useRouteLines(
     if (routes.length === 0) return
     const bounds = new LngLatBounds()
     for (const route of routes) for (const point of route.geometry) bounds.extend(point)
-    map.fitBounds(bounds, { padding: framePadding(map), duration: prefersReducedMotion() ? 0 : 700 })
+    const frame = (duration: number) => map.fitBounds(bounds, { padding: framePadding(map), duration })
+    frame(prefersReducedMotion() ? 0 : 700)
+
+    // Turning a phone or resizing the window keeps the trip in view, unless the user moved the map.
+    let movedByUser = false
+    const subscriptions = [
+      map.on('movestart', (event) => {
+        if (event.originalEvent) movedByUser = true
+      }),
+      map.on('resize', () => {
+        if (!movedByUser) frame(0)
+      }),
+    ]
+    return () => subscriptions.forEach((subscription) => subscription.unsubscribe())
   }, [map, plan])
 
   useEffect(() => {
@@ -56,9 +69,8 @@ export function useRouteLines(
 /** Keeps the trip clear of the place labels, and of the controls where they lie over the map. */
 function framePadding(map: MapLibreMap) {
   const { clientWidth, clientHeight } = map.getContainer()
-  const side = Math.max(56, clientWidth * 0.1)
-  // This width matches map.css, which moves the controls off smaller maps.
-  const [top, bottom] = matchesMedia('(min-width: 961px)') ? [110, 190] : [48, 80]
+  const side = Math.max(72, clientWidth * 0.1)
+  const [top, bottom] = controlsCoverMap() ? [110, 190] : [48, 80]
   // Padding must leave room for the trip itself on a short map.
   const scale = Math.min(1, (clientHeight * 0.6) / (top + bottom))
   return { top: top * scale, bottom: bottom * scale, left: side, right: side }

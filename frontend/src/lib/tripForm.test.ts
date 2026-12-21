@@ -18,6 +18,11 @@ it('rejects the same place twice, however it is typed', () => {
   )
 })
 
+it('rejects place names the server would refuse', () => {
+  expect(validate({ ...trip, origin: 'x' }).origin).toMatch('full place name')
+  expect(validate({ ...trip, destination: 'x'.repeat(201) }).destination).toMatch('200')
+})
+
 it('ignores outer spaces when deciding whether the trip changed', () => {
   expect(isSameTrip(trip, toRequest({ ...defaultFields(), origin: ' Dallas, TX ' }))).toBe(true)
   expect(isSameTrip(trip, { ...trip, checkpoint_miles: 10 })).toBe(false)

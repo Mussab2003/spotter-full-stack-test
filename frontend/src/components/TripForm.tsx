@@ -12,6 +12,7 @@ import {
   type TripFields,
 } from '../lib/tripForm'
 import type { TripRequest } from '../types'
+import { PlaceField } from './PlaceField'
 
 interface Props {
   /** The request behind the results on screen, used to say when they are out of date. */
@@ -45,14 +46,21 @@ export function TripForm({ submitted, loading, error, onSubmit }: Props) {
 
   const handleSubmit = (event: SubmitEvent) => {
     event.preventDefault()
+    if (loading) return
     setShowErrors(true)
     const [firstInvalid] = Object.keys(validate(request))
     if (firstInvalid) focusField(firstInvalid)
     else onSubmit(request)
   }
 
-  /** The attributes every text input shares. */
-  const bind = (key: Exclude<keyof TripFields, 'checkpoint_miles'>, hintId?: string) => ({
+  const bindPlace = (key: 'origin' | 'destination') => ({
+    name: key,
+    value: fields[key],
+    onChange: (value: string) => set(key, value),
+    errorId: errors[key] && `${key}-error`,
+  })
+  /** The attributes the other typed inputs share. */
+  const bind = (key: 'departure' | 'load_lb', hintId?: string) => ({
     id: key,
     name: key,
     value: fields[key],
@@ -72,25 +80,8 @@ export function TripForm({ submitted, loading, error, onSubmit }: Props) {
       <h1>Plan your trip</h1>
 
       <div className="place-fields">
-        <div className="place-field">
-          <span className="origin-mark" aria-hidden="true" />
-          <div className="field-body">
-            <label htmlFor="origin">Origin</label>
-            <input type="text" autoComplete="off" placeholder="City, state or address" {...bind('origin')} />
-          </div>
-        </div>
-        <div className="place-field">
-          <span className="destination-mark" aria-hidden="true" />
-          <div className="field-body">
-            <label htmlFor="destination">Destination</label>
-            <input
-              type="text"
-              autoComplete="off"
-              placeholder="City, state or address"
-              {...bind('destination')}
-            />
-          </div>
-        </div>
+        <PlaceField label="Origin" {...bindPlace('origin')} />
+        <PlaceField label="Destination" {...bindPlace('destination')} />
       </div>
       {message('origin')}
       {message('destination')}
@@ -137,7 +128,8 @@ export function TripForm({ submitted, loading, error, onSubmit }: Props) {
       </fieldset>
       {message('checkpoint_miles')}
 
-      <button type="submit" className="primary" disabled={loading}>
+      {/* Not `disabled`, which would drop the keyboard focus in the middle of a search. */}
+      <button type="submit" className="primary" aria-disabled={loading}>
         {loading ? 'Finding routes…' : 'Find safest route'}
       </button>
       {changed && !loading && (

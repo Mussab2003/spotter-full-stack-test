@@ -1,7 +1,7 @@
 import { act, render, renderHook, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it, vi } from 'vitest'
-import { ApiError, fetchHeatmap, planTrip } from './api/client'
+import { ApiError, fetchHeatmap, fetchPlaces, planTrip } from './api/client'
 import { sampleHeatmap, samplePlan } from './api/sample'
 import App from './App'
 import { useTripPlan } from './hooks/useTripPlan'
@@ -14,6 +14,7 @@ vi.mock('./api/client', async (original) => ({
   ...(await original<typeof import('./api/client')>()),
   planTrip: vi.fn(),
   fetchHeatmap: vi.fn(),
+  fetchPlaces: vi.fn(),
 }))
 
 const request: TripRequest = {
@@ -30,12 +31,14 @@ const search = () => userEvent.click(screen.getByRole('button', { name: 'Find sa
 beforeEach(() => {
   vi.mocked(planTrip).mockReset().mockResolvedValue(plan)
   vi.mocked(fetchHeatmap).mockReset().mockResolvedValue(sampleHeatmap(plan))
+  vi.mocked(fetchPlaces).mockReset().mockResolvedValue(['Austin, Texas', 'Austin, Minnesota'])
 })
 
 it('shows the recommendation, all routes and the checkpoints of the selected one', async () => {
   render(<App />)
   await search()
-  expect(await screen.findByText('Route A · Via Amarillo')).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: /Via Amarillo.*Recommended/ })).toBeInTheDocument()
+  expect(screen.getByText(plan.reason)).toBeInTheDocument()
   expect(vi.mocked(planTrip).mock.calls[0][0]).toMatchObject({ load_lb: 38000, checkpoint_miles: 50 })
 
   const wichita = screen.getByRole('button', { name: /Via Wichita.*No-travel zone/ })
@@ -56,6 +59,42 @@ it('blocks an invalid trip before calling the server', async () => {
   expect(planTrip).not.toHaveBeenCalled()
 })
 
+it('suggests places, which can be picked by mouse or keyboard', async () => {
+  render(<App />)
+  const origin = screen.getByLabelText('Origin')
+  await userEvent.clear(origin)
+  await userEvent.type(origin, 'aust')
+  await userEvent.click(await screen.findByRole('option', { name: 'Austin, Texas' }))
+  expect(origin).toHaveValue('Austin, Texas')
+  expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+  expect(fetchPlaces).toHaveBeenCalledTimes(1) // once per pause, and not again for the picked name
+
+  const destination = screen.getByLabelText('Destination')
+  await userEvent.clear(destination)
+  await userEvent.type(destination, 'aust')
+  await screen.findByRole('listbox')
+  await userEvent.keyboard('{ArrowDown}{ArrowDown}{Enter}')
+  expect(destination).toHaveValue('Austin, Minnesota')
+  expect(planTrip).not.toHaveBeenCalled() // the first Enter only picks
+  await userEvent.keyboard('{Enter}')
+  expect(vi.mocked(planTrip).mock.calls[0][0]).toMatchObject({
+    origin: 'Austin, Texas',
+    destination: 'Austin, Minnesota',
+  })
+})
+
+it('closes the suggestions on Escape, and works without any', async () => {
+  render(<App />)
+  const origin = screen.getByLabelText('Origin')
+  await userEvent.type(origin, ' x')
+  await screen.findByRole('listbox')
+  await userEvent.keyboard('{Escape}')
+  expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+  vi.mocked(fetchPlaces).mockRejectedValue(new Error('offline'))
+  await userEvent.type(origin, 'y{Enter}')
+  expect(vi.mocked(planTrip).mock.calls[0][0]).toMatchObject({ origin: 'Dallas, TX xy' })
+})
+
 it('shows a server field error beside its input', async () => {
   vi.mocked(planTrip).mockRejectedValue(
     new ApiError('Place not found.', { field: 'origin', retryable: false }),
@@ -73,7 +112,7 @@ it('lets the user retry after a server failure', async () => {
   await search()
   expect(await screen.findByText('The weather service is busy.')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
-  expect(await screen.findByText('Route A · Via Amarillo')).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: /Via Amarillo.*Recommended/ })).toBeInTheDocument()
 })
 
 it('offers no retry when the trip itself cannot work', async () => {
@@ -88,14 +127,23 @@ it('says do not travel when even the best route is blocked', async () => {
   vi.mocked(planTrip).mockResolvedValue({ ...plan, routes: [plan.routes[2]], recommended_route_id: 'B' })
   render(<App />)
   await search()
-  expect(await screen.findByText('Do not travel · least risky option')).toBeInTheDocument()
+  expect(await screen.findByText(/Route B is the least risky option/)).toBeInTheDocument()
+  expect(screen.queryByText('Recommended')).not.toBeInTheDocument()
+})
+
+it('says why when no route can be recommended', async () => {
+  const reason = 'No forecast is available.'
+  vi.mocked(planTrip).mockResolvedValue({ ...plan, recommended_route_id: null, reason })
+  render(<App />)
+  await search()
+  expect(await screen.findByText(reason)).toBeInTheDocument()
   expect(screen.queryByText('Recommended')).not.toBeInTheDocument()
 })
 
 it('warns when the results no longer match the form', async () => {
   render(<App />)
   await search()
-  await screen.findByText('Route A · Via Amarillo')
+  await screen.findByRole('button', { name: /Via Amarillo.*Recommended/ })
   await userEvent.click(screen.getByRole('radio', { name: '10 mi' }))
   expect(screen.getByText(/Trip details changed/)).toBeInTheDocument()
 })
@@ -129,7 +177,7 @@ it('keeps the routes when only the heatmap fails, and can retry it', async () =>
   render(<App />)
   await search()
   expect(await screen.findByText(/heatmap could not be loaded/)).toBeInTheDocument()
-  expect(screen.getByText('Route A · Via Amarillo')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /Via Amarillo.*Recommended/ })).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
   expect(await screen.findByRole('slider')).toBeInTheDocument()
   expect(planTrip).toHaveBeenCalledTimes(1)

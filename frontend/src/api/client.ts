@@ -59,6 +59,14 @@ export async function planTrip(request: TripRequest, signal: AbortSignal): Promi
   return toTripPlan(await post<ServerPlan>('/api/v1/trips/plan', request, signal))
 }
 
+/** Place names matching what has been typed. They only help with typing, so a failure just means none. */
+export async function fetchPlaces(text: string, signal: AbortSignal): Promise<string[]> {
+  if (USING_SAMPLE_DATA) return []
+  const query = new URLSearchParams({ q: text })
+  const response = await fetch(`${BASE}/api/v1/trips/places?${query}`, { signal })
+  return response.ok ? ((await response.json()) as { places: string[] }).places : []
+}
+
 /** Sends back the points from the plan, so the server never has to look up or store the routes. */
 export async function fetchHeatmap(plan: TripPlan, signal: AbortSignal): Promise<Heatmap> {
   if (USING_SAMPLE_DATA) return (await import('./sample')).sampleHeatmap(plan)

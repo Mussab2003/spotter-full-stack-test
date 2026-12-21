@@ -46,7 +46,8 @@
   color: inherit;
 }
 
-@media (max-width: 960px) {
+/* Below this the map controls and the checkpoint table don't fit beside the form. */
+@media (max-width: 1120px) {
   .header {
     padding: 12px 16px;
   }

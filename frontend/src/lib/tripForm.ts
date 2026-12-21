@@ -3,6 +3,7 @@ import { tomorrowMorning } from './format'
 
 export const SPACINGS: readonly Spacing[] = [10, 25, 50]
 export const USUAL_LIMIT_LB = 80_000
+const MAX_PLACE_LENGTH = 200 // the server's limit
 
 /** What is typed in the form. The weight stays text so it can be empty while editing. */
 export type TripFields = Omit<TripRequest, 'load_lb'> & { load_lb: string }
@@ -27,11 +28,19 @@ export function toRequest(fields: TripFields): TripRequest {
   }
 }
 
+function placeError(place: string, whenEmpty: string): string | undefined {
+  if (!place) return whenEmpty
+  if (place.length === 1) return 'Enter a full place name, such as Dallas, TX.'
+  if (place.length > MAX_PLACE_LENGTH) return `Use at most ${MAX_PLACE_LENGTH} characters.`
+}
+
 /** Catches simple slips without a round trip. The server checks everything again. */
 export function validate(request: TripRequest): FieldErrors {
   const errors: FieldErrors = {}
-  if (!request.origin) errors.origin = 'Enter where the trip starts.'
-  if (!request.destination) errors.destination = 'Enter where the trip ends.'
+  const origin = placeError(request.origin, 'Enter where the trip starts.')
+  if (origin) errors.origin = origin
+  const destination = placeError(request.destination, 'Enter where the trip ends.')
+  if (destination) errors.destination = destination
   else if (request.origin.toLowerCase() === request.destination.toLowerCase()) {
     errors.destination = 'Choose a destination different from the origin.'
   }
