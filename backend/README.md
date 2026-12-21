@@ -1,31 +1,40 @@
-# Haulcast API
+# Backend API
 
 Plans up to three truck routes, checks the forecast at each checkpoint for the time the truck will be there, scores the risk, and recommends a route. Django REST Framework, Python 3.13.
 
 ## Run it
 
+With Docker, which starts the API on the production server together with Redis:
+
+```sh
+docker compose up --build -d    # http://localhost:8000/api/docs
+docker compose logs -f api      # follow the logs
+docker compose down             # stop
 ```
+
+The code is copied into the image, so run the first command again after any change. No `.env` file is needed. To use TomTom, copy `.env.example` to `.env` and set `TOMTOM_API_KEY` before starting. Compose reads only that key, `DJANGO_SECRET_KEY` and `LOG_LEVEL` from the file.
+
+## Tests
+
+The image has no test tools, so the checks run in a local Python 3.13 environment. None of them touch the network.
+
+```sh
 python -m venv .venv
 .venv\Scripts\activate          # macOS/Linux: source .venv/bin/activate
 pip install -r requirements-dev.txt
 cp .env.example .env            # turns on development mode
-python manage.py runserver      # http://127.0.0.1:8000/api/docs
-```
-
-Or with Docker, which adds Redis and runs the production server: `docker compose up --build`.
-
-Checks, none of which touch the network:
-
-```
 pytest
 ruff check . && ruff format --check .
 ```
+
+The same environment can run the API with automatic reloading: `python manage.py runserver`.
 
 ## Endpoints
 
 | Address | Purpose |
 | --- | --- |
 | `POST /api/v1/trips/plan` | Routes, checkpoints, risk and the recommendation, best route first |
+| `GET /api/v1/trips/places?q=dal` | Up to five place names for what has been typed so far |
 | `POST /api/v1/trips/heatmap` | 49 hourly values (hour 0 is departure) for points along the corridor |
 | `GET /api/docs`, `GET /api/schema` | Interactive documentation, and the OpenAPI file |
 | `GET /health` | For load balancers. It checks this app only, not third parties |
@@ -43,6 +52,8 @@ ruff check . && ruff format --check .
 ```
 
 `heatmap` takes values from that answer, so it needs no routes of its own and reuses the cached forecasts: `{"points": heatmap_points, "departure": departure.time, "load_lb": load_lb}`.
+
+`places` suggests addresses, streets and cities in North America. A suggested name used as `origin` or `destination` means exactly that place, because the server remembers it for a day. It has its own limit of 120 requests a minute, so typing never uses up the searches.
 
 `origin` and `destination` can also be coordinates, such as `{"lat": 39.739, "lon": -104.99}`. `departure` is local time at the origin unless it has a UTC offset. `checkpoint_miles` is 10, 25 (default) or 50.
 
@@ -63,7 +74,7 @@ A weather outage is not an error: the routes still come back, with the missing p
 
 ## How it works
 
-1. **Routes:** from the first routing provider that works (see below). If fewer than three come back, more are requested through highways on either side of the trip. Near-duplicates and long detours are dropped.
+1. **Routes:** from the first routing provider that works (see below). If fewer than three come back, more are requested through highways on either side of the trip. TomTom takes 7 to 28 seconds to find alternatives on a long trip but about 2 for one route, so it is asked for the direct route and the detours at the same time. Near-duplicates and long detours are dropped.
 2. **Checkpoints:** the start, every 10/25/50 miles, and the destination. ETAs use the router's time for each road section, not an average speed.
 3. **Weather:** from Open-Meteo, with two backups (see below). Wind is interpolated to the ETA; rain and snow use the hour containing it.
 4. **Risk:** the worst of wind, rain and snow, including the load rules.
@@ -80,7 +91,7 @@ Each company is a class that extends the abstract `RoutingProvider` (`providers/
 
 Any error moves the trip to the next provider: an outage, a timeout, a bad reply, a rejected key or a used-up quota. A provider that is down or over its limit is moved to the back of the line for a minute, then tried first again. One trip never mixes providers, because their travel times are not comparable. "No road connects these places" is an answer, not an error, so it is final.
 
-Routes from Valhalla and OSRM are cached for an hour. TomTom routes are never stored, because [its terms](https://developer.tomtom.com/terms-and-conditions) (clause 11.4) forbid it, so repeating a TomTom trip uses new requests. A provider sets this with `may_be_cached`.
+Routes from Valhalla and OSRM are cached for an hour. TomTom routes are never stored, because [its terms](https://developer.tomtom.com/terms-and-conditions) (clause 11.4) forbid it, so repeating a TomTom trip uses new requests: usually 4 or 5 per search, and up to 9 when routes are hard to find. A provider sets this with `may_be_cached`.
 
 To add a company, write a subclass and add it to the list in `providers/routing/__init__.py`.
 
@@ -120,11 +131,11 @@ Settings come from environment variables; `.env.example` lists them all. The def
 - **Keep Redis private.** Cached values are Python pickles, so anyone who can write to it could run code in the app.
 - **Set `TRUSTED_PROXIES`** to the number of proxies in front of the app, usually 1. If it is too low, all users share one rate limit and HTTPS redirects can loop. If it is too high, users can fake their address.
 - **Set `CORS_ALLOWED_ORIGINS`** to the frontend's address if it is on another domain.
-- **Allow 120 seconds** in any proxy in front. A first plan usually takes 2 to 15 seconds, but can take over 30 while backup services fill in.
+- **Allow 120 seconds** in any proxy in front. A first plan usually takes 3 to 7 seconds, but can take over 30 while backup services fill in.
 
 ## Layout
 
-- `core/`: geometry, risk, scoring and ranking. Pure Python with no Django or network.
+- `core/`: geometry, risk, scoring and ranking. No Django or network.
 - `providers/`: one client per outside service. `providers/routing/` and `providers/weather/` each hold their providers and the fallback.
 - `trips/`: the API. `serializers.py` checks input, `services.py`, `corridor.py` and `heatmap.py` do the work, `presenters.py` builds the JSON, `views.py` connects them.
 - `common/`: error format, limits, shared cache, request IDs and logging.

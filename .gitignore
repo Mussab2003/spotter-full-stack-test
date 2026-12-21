@@ -3,3 +3,6 @@
 .DS_Store
 .idea/
 .vscode/
+
+# Files kept only on this computer, such as the assignment brief
+/*.pdf
