@@ -6,6 +6,8 @@ from drf_spectacular.utils import OpenApiExample, OpenApiResponse, extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from common.limits import SuggestionRateThrottle
+from providers.geocoding import suggest
 from providers.http import NoRouteError, ProviderError
 
 from .exceptions import NoRoute, ServiceUnavailable
@@ -15,6 +17,8 @@ from .serializers import (
     ErrorSerializer,
     HeatmapRequestSerializer,
     HeatmapSerializer,
+    PlaceQuerySerializer,
+    PlaceSuggestionsSerializer,
     PlanSerializer,
     TripRequestSerializer,
 )
@@ -41,6 +45,30 @@ ROUTE_ERRORS = {
     422: OpenApiResponse(ErrorSerializer, "No road connects the places."),
     502: OpenApiResponse(ErrorSerializer, "Every map service failed."),
 }
+
+
+class PlacesView(APIView):
+    throttle_classes = [SuggestionRateThrottle]
+
+    @extend_schema(
+        operation_id="suggest_places",
+        summary="Suggest North American places while the user types",
+        parameters=[PlaceQuerySerializer],
+        responses={
+            200: PlaceSuggestionsSerializer,
+            **INPUT_ERRORS,
+            502: OpenApiResponse(ErrorSerializer, "The place search failed."),
+        },
+        tags=["trips"],
+    )
+    def get(self, request):
+        serializer = PlaceQuerySerializer(data=request.query_params)
+        serializer.is_valid(raise_exception=True)
+        try:
+            return Response({"places": suggest(serializer.validated_data["q"])})
+        except ProviderError as error:
+            logger.warning("Place suggestions failed: %s", error)
+            raise ServiceUnavailable from None
 
 
 class PlanView(APIView):

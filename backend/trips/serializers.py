@@ -139,6 +139,10 @@ class HeatmapRequestSerializer(serializers.Serializer):
         return HeatmapRequest(**self.validated_data)
 
 
+class PlaceQuerySerializer(serializers.Serializer):
+    q = serializers.CharField(min_length=2, max_length=200, help_text="What has been typed so far.")
+
+
 # The serializers below only document responses. Pushing thousands of points through
 # DRF fields is slow, so `presenters.py` builds the JSON and a test compares the two.
 
@@ -160,6 +164,12 @@ class PlaceSerializer(serializers.Serializer):
     name = serializers.CharField()
     lat = serializers.FloatField()
     lon = serializers.FloatField()
+
+
+class PlaceSuggestionsSerializer(serializers.Serializer):
+    places = serializers.ListField(
+        child=serializers.CharField(), help_text="Names to use as `origin` or `destination`, best match first."
+    )
 
 
 class LocalTimeSerializer(serializers.Serializer):

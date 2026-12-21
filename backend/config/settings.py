@@ -82,7 +82,7 @@ else:
         "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
         "OPTIONS": {"MAX_ENTRIES": 5000},
     }
-CACHES = {"default": {**_cache, "KEY_PREFIX": "haulcast"}}
+CACHES = {"default": {**_cache, "KEY_PREFIX": "trucks"}}
 
 # --- API
 
@@ -93,13 +93,13 @@ REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_PARSER_CLASSES": ["common.limits.SmallJSONParser"],
     "DEFAULT_THROTTLE_CLASSES": ["common.limits.ClientRateThrottle"],
-    "DEFAULT_THROTTLE_RATES": {"client": env.text("API_RATE_LIMIT", "30/min")},
+    "DEFAULT_THROTTLE_RATES": {"client": env.text("API_RATE_LIMIT", "30/min"), "suggestions": "120/min"},
     "NUM_PROXIES": TRUSTED_PROXIES,
     "EXCEPTION_HANDLER": "common.errors.exception_handler",
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
 SPECTACULAR_SETTINGS = {
-    "TITLE": "Haulcast API",
+    "TITLE": "Weather-Aware Truck Routing API",
     "DESCRIPTION": "Weather-aware truck routes: plans, risk by checkpoint, and a 48-hour corridor forecast.",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,

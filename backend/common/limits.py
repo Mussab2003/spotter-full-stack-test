@@ -40,3 +40,9 @@ class ClientRateThrottle(throttling.SimpleRateThrottle):
         except RedisError:
             logger.warning("Redis is unavailable, so rate limits are off")
             return True
+
+
+class SuggestionRateThrottle(ClientRateThrottle):
+    """A limit of its own, so that typing never uses up the searches."""
+
+    scope = "suggestions"
