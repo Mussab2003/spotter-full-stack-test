@@ -93,6 +93,8 @@ Any error moves the trip to the next provider: an outage, a timeout, a bad reply
 
 Routes from Valhalla and OSRM are cached for an hour. TomTom routes are never stored, because [its terms](https://developer.tomtom.com/terms-and-conditions) (clause 11.4) forbid it, so repeating a TomTom trip uses new requests: usually 4 or 5 per search, and up to 9 when routes are hard to find. A provider sets this with `may_be_cached`.
 
+TomTom's free plan refuses more than 5 requests a second, which is about one search. Requests are spread out to stay within it, so searches made at the same moment take a few seconds longer instead of losing routes.
+
 To add a company, write a subclass and add it to the list in `providers/routing/__init__.py`.
 
 ## Weather providers
@@ -127,7 +129,8 @@ Weather data by [Open-Meteo](https://open-meteo.com) and [MET Norway](https://ap
 
 Settings come from environment variables; `.env.example` lists them all. The defaults are the safe choice, so the app will not start without a secret key and redirects HTTP to HTTPS.
 
-- **Set `REDIS_URL`.** Without it each worker process has its own cache and rate limits, and the heatmap cannot reuse the forecasts another worker loaded. If Redis goes down, the app keeps working without a cache or rate limits.
+- **Set `REDIS_URL`.** Without it the cache and rate limits are lost at every restart, and each worker process has its own. If Redis goes down, the app keeps working without a cache or rate limits.
+- **Prefer threads to processes.** The server runs one process with 16 threads (`WEB_THREADS`). TomTom requests are counted per process, so raising `WEB_CONCURRENCY` can go over its limit when the app is busy.
 - **Keep Redis private.** Cached values are Python pickles, so anyone who can write to it could run code in the app.
 - **Set `TRUSTED_PROXIES`** to the number of proxies in front of the app, usually 1. If it is too low, all users share one rate limit and HTTPS redirects can loop. If it is too high, users can fake their address.
 - **Set `CORS_ALLOWED_ORIGINS`** to the frontend's address if it is on another domain.

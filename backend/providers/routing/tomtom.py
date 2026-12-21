@@ -8,10 +8,12 @@ from django.conf import settings
 
 from core.geometry import Point, RoutePath, Section
 from providers import http
+from providers.pace import Pace
 
 from .base import METERS_PER_MILE, Route, RouteRequest, RoutingProvider, main_roads
 
 KG_PER_LB = 0.45359237
+REQUESTS_PER_SECOND = 5  # the free plan's limit; one search sends about this many
 NO_ROUTE_CODES = {"NO_ROUTE_FOUND", "MAP_MATCHING_FAILURE"}
 
 DIRECTION = re.compile(r" [NSEW]$")  # "I-35 N" and "I-35 S" are the same road
@@ -22,11 +24,12 @@ class TomTomProvider(RoutingProvider):
     for_trucks = True
     # Asking TomTom for alternatives takes 7 to 17 seconds on a long trip, and one route takes 2.
     search_at_once = True
-    detour_workers = 4  # a whole search round; TomTom also limits requests per second
+    detour_workers = 4  # a whole search round
     may_be_cached = False  # clause 11.4 of https://developer.tomtom.com/terms-and-conditions
 
     def __init__(self, api_key: str):
         self._api_key = api_key
+        self._pace = Pace(REQUESTS_PER_SECOND)
 
     def can_handle(self, request: RouteRequest) -> bool:
         return bool(self._api_key)
@@ -34,6 +37,7 @@ class TomTomProvider(RoutingProvider):
     def fetch(self, request: RouteRequest, via: Point | None = None) -> list[Route]:
         stops = [request.origin, via, request.destination] if via else [request.origin, request.destination]
         locations = ":".join(f"{lat:.6f},{lon:.6f}" for lat, lon in stops)
+        self._pace.wait()
         status, data = http.request_json(
             "GET",
             f"{settings.TOMTOM_URL}/routing/1/calculateRoute/{locations}/json",

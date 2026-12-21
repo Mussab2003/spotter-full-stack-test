@@ -238,6 +238,18 @@ def test_gross_weight_includes_the_truck_up_to_the_legal_limit():
     assert request(load_lb=60_000).gross_lb == 80_000
 
 
+def test_tomtom_requests_are_spread_over_time(monkeypatch):
+    now, starts = [100.0], []
+    monkeypatch.setattr("time.monotonic", lambda: now[0])
+    monkeypatch.setattr("time.sleep", lambda seconds: now.__setitem__(0, now[0] + seconds))
+    reply(monkeypatch, lambda url, kw: (starts.append(now[0]), (200, tomtom_reply()))[1])
+    provider = TomTomProvider("key")
+    for _ in range(11):
+        provider.fetch(request())
+    assert starts[:5] == [100.0] * 5  # one search is never held up
+    assert all(later - earlier > 1 for earlier, later in zip(starts, starts[5:]))
+
+
 # --- Valhalla and OSRM
 
 

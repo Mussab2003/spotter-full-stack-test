@@ -1,11 +1,14 @@
-"""Requests mostly wait on third-party services, so threads suit them better than processes."""
+"""Requests mostly wait on third-party services, so threads suit them better than processes.
+
+One process also keeps one count of TomTom requests, which are limited per second.
+"""
 
 import os
 
 bind = f"0.0.0.0:{os.environ.get('PORT', '8000')}"
 worker_class = "gthread"
-workers = int(os.environ.get("WEB_CONCURRENCY", "2"))
-threads = int(os.environ.get("WEB_THREADS", "8"))
+workers = int(os.environ.get("WEB_CONCURRENCY", "1"))
+threads = int(os.environ.get("WEB_THREADS", "16"))
 timeout = 120
 graceful_timeout = 30
 max_requests = 1000  # recycle workers now and then, at different times
