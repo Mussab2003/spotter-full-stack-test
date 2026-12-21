@@ -47,6 +47,10 @@ class RoutingProvider(ABC):
 
     name: str
     for_trucks: bool
+    # True asks for the direct route and the detours together, for services that are slow
+    # to find alternatives. It costs more requests, so it is not for shared public servers.
+    search_at_once = False
+    detour_workers = 2  # detours requested at the same time
     may_be_cached = True  # some companies' terms forbid keeping their routes on a server
 
     def can_handle(self, request: RouteRequest) -> bool:

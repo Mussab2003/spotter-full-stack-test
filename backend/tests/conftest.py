@@ -14,4 +14,4 @@ def isolated(monkeypatch):
     def blocked(*args, **kwargs):
         raise AssertionError("A test tried to use the network")
 
-    monkeypatch.setattr("requests.request", blocked)
+    monkeypatch.setattr("requests.Session.request", blocked)

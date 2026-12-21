@@ -2,6 +2,7 @@
 
 When a provider returns fewer, we ask it to pass through highways on either side
 of the trip, and keep the results that are different enough and not much slower.
+A provider that is slow to find alternatives gets both questions at once.
 """
 
 from common.threads import map_in_threads
@@ -24,16 +25,29 @@ SEARCH_ROUNDS = (
 
 
 def three_routes(provider: RoutingProvider, request: RouteRequest) -> list[Route]:
-    routes = select_distinct(provider.fetch(request))
-    for road_class, offsets in SEARCH_ROUNDS:
+    rounds = list(SEARCH_ROUNDS)
+    if provider.search_at_once:
+        first_round = rounds.pop(0)
+        jobs = (lambda: provider.fetch(request), lambda: _detours(provider, request, *first_round))
+        direct, detours = map_in_threads(lambda job: job(), jobs, workers=2)
+        routes = select_distinct(select_distinct(direct), detours)
+    else:
+        routes = select_distinct(provider.fetch(request))
+    for road_class, offsets in rounds:
         if len(routes) == ROUTE_COUNT:
             break
-        sides = [offset_point(request.origin, request.destination, k) for k in offsets]
-        vias = nearest_highways(sides, road_class)
-        # Two at a time, to be gentle on the shared public servers.
-        detours = map_in_threads(lambda via: _detour(provider, request, via), vias, workers=2)
-        routes = select_distinct(routes, [r for found in detours for r in found])
+        routes = select_distinct(routes, _detours(provider, request, road_class, offsets))
     return routes
+
+
+def _detours(
+    provider: RoutingProvider, request: RouteRequest, road_class: str, offsets: tuple[float, ...]
+) -> list[Route]:
+    """One round of the search: the routes through highways beside the trip."""
+    sides = [offset_point(request.origin, request.destination, k) for k in offsets]
+    vias = nearest_highways(sides, road_class)
+    found = map_in_threads(lambda via: _detour(provider, request, via), vias, provider.detour_workers)
+    return [route for routes in found for route in routes]
 
 
 def _detour(provider: RoutingProvider, request: RouteRequest, via: Point) -> list[Route]:

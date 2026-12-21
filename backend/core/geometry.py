@@ -6,6 +6,8 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from itertools import pairwise
 
+import numpy as np
+
 EARTH_DIAMETER_MILES = 7917.6
 MILES_PER_DEGREE = 69.0
 MIN_CHECKPOINT_GAP_MILES = 1.0
@@ -209,22 +211,23 @@ def simplify(points: Sequence[Point], tolerance_miles: float = 0.03) -> list[Poi
     if len(points) < 3:
         return list(points)
     shrink = math.cos(math.radians(points[len(points) // 2][0]))
-    xy = [(lon * shrink * MILES_PER_DEGREE, lat * MILES_PER_DEGREE) for lat, lon in points]
+    lat, lon = np.array(points, dtype=float).T
+    x, y = lon * shrink * MILES_PER_DEGREE, lat * MILES_PER_DEGREE
     keep = {0, len(points) - 1}
     stack = [(0, len(points) - 1)]
     while stack:
         first, last = stack.pop()
-        (ax, ay), (bx, by) = xy[first], xy[last]
-        dx, dy = bx - ax, by - ay
+        if last - first < 2:
+            continue
+        # Whole arrays at once: a long route has over 15,000 points.
+        px, py = x[first + 1 : last] - x[first], y[first + 1 : last] - y[first]
+        dx, dy = x[last] - x[first], y[last] - y[first]
         squared = dx * dx + dy * dy
-        worst, index = tolerance_miles**2, None
-        for i in range(first + 1, last):
-            px, py = xy[i][0] - ax, xy[i][1] - ay
-            t = min(1.0, max(0.0, (px * dx + py * dy) / squared)) if squared else 0.0
-            distance = (px - t * dx) ** 2 + (py - t * dy) ** 2
-            if distance > worst:
-                worst, index = distance, i
-        if index is not None:
+        t = np.clip((px * dx + py * dy) / squared, 0, 1) if squared else 0.0
+        distances = (px - t * dx) ** 2 + (py - t * dy) ** 2
+        worst = int(distances.argmax())
+        if distances[worst] > tolerance_miles**2:
+            index = first + 1 + worst
             keep.add(index)
             stack += [(first, index), (index, last)]
     return [points[i] for i in sorted(keep)]

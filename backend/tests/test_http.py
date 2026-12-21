@@ -17,7 +17,7 @@ def replies(monkeypatch, *responses):
             raise response
         return response
 
-    monkeypatch.setattr("requests.request", fake)
+    monkeypatch.setattr(http.session, "request", fake)
     monkeypatch.setattr(http.time, "sleep", waits.append)
     return waits
 
@@ -72,3 +72,7 @@ def test_api_keys_never_reach_the_logs(monkeypatch, error):
     with pytest.raises(http.ProviderError) as caught:
         http.request_json("GET", "https://x", params={"key": key})
     assert key not in "".join(traceback.format_exception(caught.value))
+
+
+def test_the_shared_session_refuses_cookies():
+    assert http.session.cookies.get_policy().is_not_allowed("api.example.com")

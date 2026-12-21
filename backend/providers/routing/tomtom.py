@@ -12,7 +12,6 @@ from providers import http
 from .base import METERS_PER_MILE, Route, RouteRequest, RoutingProvider, main_roads
 
 KG_PER_LB = 0.45359237
-MAX_ALTERNATIVES = 5  # the API's limit; spares replace near-duplicates
 NO_ROUTE_CODES = {"NO_ROUTE_FOUND", "MAP_MATCHING_FAILURE"}
 
 DIRECTION = re.compile(r" [NSEW]$")  # "I-35 N" and "I-35 S" are the same road
@@ -21,6 +20,9 @@ DIRECTION = re.compile(r" [NSEW]$")  # "I-35 N" and "I-35 S" are the same road
 class TomTomProvider(RoutingProvider):
     name = "tomtom"
     for_trucks = True
+    # Asking TomTom for alternatives takes 7 to 17 seconds on a long trip, and one route takes 2.
+    search_at_once = True
+    detour_workers = 4  # a whole search round; TomTom also limits requests per second
     may_be_cached = False  # clause 11.4 of https://developer.tomtom.com/terms-and-conditions
 
     def __init__(self, api_key: str):
@@ -35,7 +37,7 @@ class TomTomProvider(RoutingProvider):
         status, data = http.request_json(
             "GET",
             f"{settings.TOMTOM_URL}/routing/1/calculateRoute/{locations}/json",
-            params=self._params(request, alternatives=0 if via else MAX_ALTERNATIVES),
+            params=self._params(request),
             accept=(200, 400),
             max_wait=2,  # another provider is quicker than waiting
         )
@@ -49,11 +51,10 @@ class TomTomProvider(RoutingProvider):
         except (KeyError, IndexError, TypeError, ValueError) as error:
             raise http.ProviderError("Unexpected TomTom response") from error
 
-    def _params(self, request: RouteRequest, alternatives: int) -> dict:
+    def _params(self, request: RouteRequest) -> dict:
         soonest = datetime.now(UTC) + timedelta(minutes=1)
         return {
             "key": self._api_key,
-            "maxAlternatives": alternatives,
             "departAt": max(request.departure, soonest).astimezone(UTC).isoformat(timespec="seconds"),
             "travelMode": "truck",
             "vehicleCommercial": "true",

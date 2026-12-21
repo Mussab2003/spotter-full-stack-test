@@ -1,4 +1,5 @@
 import json
+import threading
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -205,7 +206,8 @@ def test_tomtom_is_told_about_the_truck_and_departure(monkeypatch):
     assert direct["params"]["travelMode"] == "truck"
     assert direct["params"]["vehicleWeight"] == 24_948  # 55,000 lb with the truck itself
     assert direct["params"]["departAt"] == "2099-01-02T06:00:00+00:00"
-    assert (direct["params"]["maxAlternatives"], via["params"]["maxAlternatives"]) == (5, 0)
+    # Looking for alternatives is what makes TomTom slow, so it must never be asked to.
+    assert "maxAlternatives" not in direct["params"] | via["params"]
 
 
 def test_tomtom_never_gets_a_departure_in_the_past(monkeypatch):
@@ -315,6 +317,27 @@ def test_the_search_widens_only_when_routes_are_still_missing(monkeypatch):
     searched.clear()
     assert len(alternatives.three_routes(FakeProvider("full"), request())) == 3
     assert searched == []
+
+
+def test_a_slow_provider_is_asked_for_everything_at_once(monkeypatch):
+    together = threading.Barrier(3, timeout=5)  # opens only if all three requests overlap
+
+    class Slow(FakeProvider):
+        search_at_once = True
+
+        def fetch(self, request, via=None):
+            together.wait()
+            return [a_route(40 if via is None else via[0])]
+
+    monkeypatch.setattr(alternatives, "nearest_highways", lambda points, road_class: [(41, 0), (42, 0)])
+    assert len(alternatives.three_routes(Slow("slow"), request())) == 3
+
+
+def test_a_failed_direct_route_still_moves_to_the_next_provider(monkeypatch):
+    monkeypatch.setattr(alternatives, "nearest_highways", lambda points, road_class: [(41, 0)])
+    first = FakeProvider("first", ProviderUnavailableError("down"))
+    first.search_at_once = True
+    assert RouteFinder([first, FakeProvider("second")]).find(request()).engine == "second"
 
 
 def test_duplicate_and_very_slow_routes_are_dropped():

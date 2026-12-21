@@ -279,7 +279,7 @@ def test_the_contact_is_sent_only_to_services_that_ask_for_it(monkeypatch, setti
         sent[url.split("/")[2]] = headers["User-Agent"]
         return Reply()
 
-    monkeypatch.setattr(http.requests, "request", fake)
+    monkeypatch.setattr(http.session, "request", fake)
     weather.load_forecasts([CHICAGO], NOW, NOW)
     assert {host: "ops@example.com" in agent for host, agent in sent.items()} == {
         "api.open-meteo.com": False,

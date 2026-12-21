@@ -2,13 +2,30 @@
 
 import logging
 import time
+from http.cookiejar import DefaultCookiePolicy
 
 import requests
+from requests.adapters import HTTPAdapter
 
 logger = logging.getLogger(__name__)
 
 USER_AGENT = "truck-route-planner/0.1"
 MAX_RATE_LIMIT_WAIT = 20  # seconds; a longer wait is worse than a partial answer
+
+
+def _new_session() -> requests.Session:
+    """Keeps connections open between requests, which saves a handshake on each one.
+
+    Every thread shares it, so it must hold no state: cookies are refused, and
+    headers are passed with each request instead of being set here.
+    """
+    session = requests.Session()
+    session.mount("https://", HTTPAdapter(pool_maxsize=32))
+    session.cookies.set_policy(DefaultCookiePolicy(allowed_domains=[]))
+    return session
+
+
+session = _new_session()
 
 
 class ProviderError(Exception):
@@ -45,7 +62,7 @@ def request_json(
     headers = {"User-Agent": USER_AGENT, **(headers or {})}
     for attempt in (1, 2):
         try:
-            response = requests.request(method, url, timeout=timeout, headers=headers, **kwargs)
+            response = session.request(method, url, timeout=timeout, headers=headers, **kwargs)
         except requests.ConnectionError:
             if attempt == 2:
                 raise ProviderUnavailableError(f"Could not reach {url}") from None
